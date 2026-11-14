@@ -1,0 +1,39 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Polypus: servidor local (Python)",
+      "type": "shell",
+      "command": "python -m http.server 8080",
+      "linux": { "command": "python3 -m http.server 8080" },
+      "osx": { "command": "python3 -m http.server 8080" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Polypus: compilar receitas (Rust)",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File rust/receitas/build.ps1",
+      "linux": { "command": "bash rust/receitas/build.sh" },
+      "osx": { "command": "bash rust/receitas/build.sh" },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "Polypus: compilar distribuidor de verba (Rust)",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File rust/verba/build.ps1",
+      "linux": { "command": "bash rust/verba/build.sh" },
+      "osx": { "command": "bash rust/verba/build.sh" },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "Polypus: compilar à vista ou parcelado (Rust)",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File rust/parcelas/build.ps1",
+      "linux": { "command": "bash rust/parcelas/build.sh" },
+      "osx": { "command": "bash rust/parcelas/build.sh" },
+      "problemMatcher": ["$rustc"]
+    }
+  ]
+}

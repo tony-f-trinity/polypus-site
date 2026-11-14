@@ -1,0 +1,104 @@
+/* Polypus · À vista ou parcelado — estilos só desta ferramenta (usa os tokens de css/polypus.css)
+   Layout: entrada à esquerda e veredito à direita; abaixo, a comparação das opções e o mês a mês
+   em largura total; empilha no celular. */
+:root {
+  --pc-bom: #2E7D4F;
+  --pc-ruim: var(--red);
+  --pc-trilho: rgba(77, 55, 57, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --pc-bom: #6FCB97; --pc-ruim: #FF7A82; --pc-trilho: rgba(220, 201, 196, 0.16); }
+}
+:root[data-theme="dark"] { --pc-bom: #6FCB97; --pc-ruim: #FF7A82; --pc-trilho: rgba(220, 201, 196, 0.16); }
+
+.pc-carregando, .pc-erro-geral { border: 1.5px dashed var(--line); padding: 28px 24px; color: var(--muted); }
+.pc-erro-geral { border-color: var(--red); color: var(--ink); }
+.pc-dica { margin: 0; font-size: 13px; color: var(--muted); }
+.pc-rotulo { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+#pc-app, .pc-tabelas { display: flex; flex-direction: column; gap: 48px; }
+.pc-colunas { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 40px; align-items: start; }
+.pc-painel { display: flex; flex-direction: column; gap: 22px; min-width: 0; border-top: 2px solid var(--ink); padding-top: 20px; }
+.pc-painel h2 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
+
+.pc-campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pc-entrada { display: flex; align-items: center; border: 2px solid var(--ink); background: var(--bg); min-width: 0; }
+.pc-entrada:focus-within { outline: 2px solid var(--red); outline-offset: 1px; }
+.pc-entrada span { padding: 0 12px; color: var(--muted); font-size: 14px; flex: none; }
+.pc-entrada input { flex: 1; min-width: 0; width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 0; background: transparent; color: var(--ink); border-radius: 0; font-variant-numeric: tabular-nums; outline: none; }
+.pc-entrada span + input { padding-left: 0; }
+.pc-vista input { font-size: 1.7rem; padding-block: 12px; }
+.pc-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.pc-seg { display: flex; border: 2px solid var(--ink); }
+.pc-seg button { flex: 1; font: inherit; font-size: 14px; min-height: 44px; padding: 8px 10px; background: transparent; color: var(--ink); border: 0; cursor: pointer; }
+.pc-seg button + button { border-left: 2px solid var(--ink); }
+.pc-seg button[aria-pressed="true"] { background: var(--red); color: var(--on-red); }
+.pc-seg button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+.pc-opcoes { display: flex; flex-direction: column; gap: 10px; }
+.pc-opcao { display: grid; grid-template-columns: 84px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.pc-opcao .pc-vezes input { text-align: center; padding-inline: 4px; }
+.pc-opcao .pc-vezes span { padding: 0 10px 0 0; }
+.pc-total { grid-column: 2 / 3; font-size: 12px; color: var(--muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
+.pc-del { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+.pc-del svg { width: 18px; height: 18px; }
+.pc-del:hover { border-color: var(--line); color: var(--red); }
+.pc-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-leve { font: inherit; font-size: 13px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 12px; min-height: 44px; cursor: pointer; }
+.bt-leve:hover { border-color: var(--ink); }
+
+/* Veredito: a forma (fundo cheio x contorno) e a cor mostram o lado que ganha */
+.pc-veredito { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 2px solid var(--ink); background: var(--surface); }
+.pc-veredito[data-tipo="parcelar"] { border-color: var(--pc-bom); box-shadow: inset 6px 0 0 var(--pc-bom); }
+.pc-veredito[data-tipo="vista"] { border-color: var(--pc-ruim); box-shadow: inset 6px 0 0 var(--pc-ruim); }
+.pc-veredito h3 { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); line-height: 1.15; letter-spacing: -0.01em; }
+.pc-veredito p { margin: 0; color: var(--muted); line-height: 1.6; max-width: 62ch; }
+.pc-falta { border: 1.5px dashed var(--line); padding: 24px; color: var(--muted); margin: 0; }
+
+.pc-selo { align-self: flex-start; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border: 1.5px solid currentColor; white-space: nowrap; }
+.pc-selo[data-tipo="parcelar"] { color: var(--pc-bom); }
+.pc-selo[data-tipo="vista"] { color: var(--pc-ruim); }
+.pc-selo[data-tipo="empate"] { color: var(--muted); border-style: dashed; }
+
+.pc-regras { margin: 0; padding-left: 18px; font-size: 0.85rem; color: var(--muted); line-height: 1.55; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+
+/* Tabelas */
+.pc-secao { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pc-secao-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; border-top: 2px solid var(--ink); padding-top: 16px; }
+.pc-secao-topo h2 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
+.pc-secao-topo p { margin: 0; font-size: 13px; color: var(--muted); }
+.pc-rolagem { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pc-tabela { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+.pc-tabela th { font-weight: 500; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 10px 12px; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+.pc-tabela td { text-align: right; padding: 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pc-tabela th:first-child, .pc-tabela td:first-child { text-align: left; padding-left: 0; }
+.pc-tabela th:last-child, .pc-tabela td:last-child { padding-right: 0; }
+.pc-tabela tfoot td { border-bottom: 0; border-top: 2px solid var(--ink); }
+#pc-comparacao tbody tr { cursor: pointer; }
+#pc-comparacao tbody tr:hover td { background: var(--surface); }
+#pc-comparacao tbody tr[aria-selected="true"] td { background: var(--surface); }
+#pc-comparacao tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 4px 0 0 var(--red); padding-left: 12px; }
+#pc-comparacao tbody tr:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+.pc-plano { font-size: 15px; }
+.pc-pos { color: var(--pc-bom); }
+.pc-neg { color: var(--pc-ruim); }
+.pc-dif { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.pc-barra { position: relative; width: 96px; height: 8px; background: var(--pc-trilho); flex: none; }
+.pc-barra::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.pc-barra i { position: absolute; top: 0; bottom: 0; }
+.pc-barra i.pos { left: 50%; background: var(--pc-bom); }
+.pc-barra i.neg { right: 50%; background: var(--pc-ruim); }
+#pc-mes tr[data-faltou] td { color: var(--pc-ruim); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pc-barra i { transition: width 0.3s ease; }
+  .pc-seg button, .bt-leve { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+}
+@media (max-width: 900px) {
+  .pc-colunas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .pc-dupla { grid-template-columns: 1fr; }
+  .pc-veredito { padding: 20px; }
+}
