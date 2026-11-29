@@ -34,6 +34,14 @@
       "linux": { "command": "bash rust/parcelas/build.sh" },
       "osx": { "command": "bash rust/parcelas/build.sh" },
       "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "Polypus: compilar consumo de cosméticos (Rust)",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File rust/cosmeticos/build.ps1",
+      "linux": { "command": "bash rust/cosmeticos/build.sh" },
+      "osx": { "command": "bash rust/cosmeticos/build.sh" },
+      "problemMatcher": ["$rustc"]
     }
   ]
 }

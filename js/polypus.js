@@ -61,6 +61,7 @@
     var a = el('article', 'cartao');
     var meta = el('div', 'cartao-meta');
     meta.appendChild(el('span', 'selo selo-cheio', 'Do Polypus'));
+    if (f.situacao === 'Rascunho') meta.appendChild(el('span', 'selo selo-rascunho', 'Rascunho'));
     meta.appendChild(el('span', 'braco', f.braco));
     a.appendChild(meta);
     a.appendChild(el('h3', null, f.nome));
@@ -145,6 +146,18 @@
     return v;
   }
 
+  /* Endereço da página de um projeto: link próprio, se houver; senão projeto.html?id=... */
+  function paginaProjeto(p) {
+    if (p.link) return p.link;
+    return p.id ? 'projeto.html?id=' + encodeURIComponent(p.id) : '';
+  }
+  function infoProjeto(p) {
+    var info = [];
+    if (p.inicio) info.push((p.situacao === 'Planejado' ? 'Previsto para ' : 'Desde ') + p.inicio);
+    if (p.atualizado) info.push('Atualizado em ' + p.atualizado);
+    return info;
+  }
+
   function cartaoProjeto(p) {
     var a = el('article', 'projeto');
     a.appendChild(vitrine(p));
@@ -153,17 +166,26 @@
     meta.appendChild(el('span', 'selo ' + (SELO_SITUACAO[p.situacao] || 'selo-contorno'), p.situacao));
     if (p.braco) meta.appendChild(el('span', 'braco', p.braco));
     corpo.appendChild(meta);
-    corpo.appendChild(el('h3', null, p.nome));
+    var destino = paginaProjeto(p);
+    var titulo = el('h3');
+    if (destino) {
+      var ln = el('a', 'projeto-titulo', p.nome);
+      ln.href = destino;
+      if (externo(destino)) { ln.target = '_blank'; ln.rel = 'noopener noreferrer'; }
+      titulo.appendChild(ln);
+    } else {
+      titulo.textContent = p.nome;
+    }
+    corpo.appendChild(titulo);
     if (p.descricao) corpo.appendChild(el('p', null, p.descricao));
-    var info = [];
-    if (p.inicio) info.push((p.situacao === 'Planejado' ? 'Previsto para ' : 'Desde ') + p.inicio);
-    if (p.atualizado) info.push('Atualizado em ' + p.atualizado);
+    var info = infoProjeto(p);
     var pe = el('div', 'rodape-cartao');
     if (info.length) pe.appendChild(el('span', 'lado', info.join(' · ')));
-    if (p.link) {
+    if (destino) {
       var b = el('a', 'btn-sair', 'Ver projeto');
-      b.href = p.link;
-      if (externo(p.link)) { b.target = '_blank'; b.rel = 'noopener noreferrer'; }
+      b.href = destino;
+      b.setAttribute('aria-label', 'Ver projeto ' + p.nome);
+      if (externo(destino)) { b.target = '_blank'; b.rel = 'noopener noreferrer'; }
       pe.appendChild(b);
     }
     corpo.appendChild(pe);
@@ -262,5 +284,143 @@
     campoP.addEventListener('input', function (e) { estP.q = e.target.value; desenharP(); });
     estP.q = campoP.value || '';
     desenharP();
+  }
+
+  /* ---------- Página de um projeto (projeto.html?id=...) ---------- */
+  var paginaP = document.getElementById('pagina-projeto');
+  if (paginaP) {
+    var idP = '';
+    try { idP = new URLSearchParams(window.location.search).get('id') || ''; } catch (e) {}
+    var proj = dados.projetos.filter(function (p) { return p.id && p.id === idP; })[0];
+
+    if (!proj) {
+      document.getElementById('projeto-nao-encontrado').hidden = false;
+      document.getElementById('nome-projeto').textContent = 'Projeto não encontrado';
+      document.getElementById('descricao-projeto').hidden = true;
+    } else {
+      document.title = proj.nome + ' | Polypus';
+      document.getElementById('trilha-projeto').textContent = proj.nome;
+      document.getElementById('nome-projeto').textContent = proj.nome;
+      document.getElementById('descricao-projeto').textContent = proj.descricao || '';
+
+      var ficha = document.getElementById('ficha-projeto');
+      ficha.appendChild(vitrine(proj));
+      var fc = el('div', 'projeto-corpo');
+      var fm = el('div', 'cartao-meta');
+      fm.appendChild(el('span', 'selo ' + (SELO_SITUACAO[proj.situacao] || 'selo-contorno'), proj.situacao));
+      if (proj.braco) fm.appendChild(el('span', 'braco', proj.braco));
+      fc.appendChild(fm);
+      infoProjeto(proj).forEach(function (t) { fc.appendChild(el('span', 'lado', t)); });
+      if (proj.link) {
+        var ext = el('a', 'btn-sair', 'Página externa ↗');
+        ext.href = proj.link;
+        if (externo(proj.link)) { ext.target = '_blank'; ext.rel = 'noopener noreferrer'; }
+        fc.appendChild(ext);
+      }
+      ficha.appendChild(fc);
+      paginaP.hidden = false;
+
+      /* Anotações: salvas no localStorage com a chave pp-notas-<id> */
+      var PREFIXO = 'pp-notas-';
+      var chave = PREFIXO + proj.id;
+      var campoN = document.getElementById('campo-anotacoes');
+      var estado = document.getElementById('estado-anotacoes');
+      var guardaOk = true;
+      function ler(k) { try { return window.localStorage.getItem(k); } catch (e) { guardaOk = false; return null; } }
+      function hora(d) { return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+      function quando(iso) {
+        var d = new Date(iso);
+        if (isNaN(d)) return '';
+        var hoje = new Date().toDateString() === d.toDateString();
+        return hoje ? 'hoje às ' + hora(d) : d.toLocaleDateString('pt-BR') + ' às ' + hora(d);
+      }
+      function lerNota(k) {
+        var bruto = ler(k);
+        if (!bruto) return null;
+        try { var o = JSON.parse(bruto); if (o && typeof o.texto === 'string') return o; } catch (e) {}
+        return { texto: bruto, salvo: '' };
+      }
+
+      var atual = lerNota(chave);
+      campoN.value = atual ? atual.texto : '';
+      estado.textContent = !guardaOk ? 'Este navegador não permite salvar: copie o texto antes de sair.'
+        : atual && atual.salvo ? 'Salvo ' + quando(atual.salvo) : '';
+
+      var espera = null;
+      function salvar() {
+        espera = null;
+        var agora = new Date().toISOString();
+        try {
+          if (campoN.value.trim() === '') window.localStorage.removeItem(chave);
+          else window.localStorage.setItem(chave, JSON.stringify({ texto: campoN.value, salvo: agora }));
+          estado.textContent = 'Salvo ' + quando(agora);
+        } catch (e) {
+          estado.textContent = 'Não foi possível salvar neste navegador. Copie o texto antes de sair.';
+        }
+      }
+      campoN.addEventListener('input', function () {
+        estado.textContent = 'Salvando…';
+        if (espera) clearTimeout(espera);
+        espera = setTimeout(salvar, 500);
+      });
+      window.addEventListener('pagehide', function () { if (espera) { clearTimeout(espera); salvar(); } });
+      window.addEventListener('storage', function (e) { /* outra aba editou o mesmo projeto */
+        if (e.key === chave && document.activeElement !== campoN) {
+          var n = lerNota(chave);
+          campoN.value = n ? n.texto : '';
+        }
+      });
+
+      /* Cópia de segurança: todas as anotações num .json */
+      document.getElementById('exportar-anotacoes').addEventListener('click', function () {
+        if (espera) { clearTimeout(espera); salvar(); }
+        var tudo = { polypus: 'anotacoes', versao: 1, exportado: new Date().toISOString(), projetos: {} };
+        dados.projetos.forEach(function (p) {
+          if (!p.id) return;
+          var n = lerNota(PREFIXO + p.id);
+          if (n) tudo.projetos[p.id] = { nome: p.nome, texto: n.texto, salvo: n.salvo };
+        });
+        var blob = new Blob([JSON.stringify(tudo, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var d = new Date();
+        var a = el('a');
+        a.href = url;
+        a.download = 'polypus-anotacoes-' + d.toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        estado.textContent = 'Cópia baixada (' + Object.keys(tudo.projetos).length + ' projeto(s))';
+      });
+
+      document.getElementById('restaurar-anotacoes').addEventListener('click', function () {
+        document.getElementById('importar-anotacoes').click();
+      });
+      document.getElementById('importar-anotacoes').addEventListener('change', function (ev) {
+        var arq = ev.target.files && ev.target.files[0];
+        ev.target.value = '';
+        if (!arq) return;
+        var leitor = new FileReader();
+        leitor.onload = function () {
+          try {
+            var o = JSON.parse(leitor.result);
+            if (!o || o.polypus !== 'anotacoes' || typeof o.projetos !== 'object') throw new Error('formato');
+            var n = 0;
+            Object.keys(o.projetos).forEach(function (id) {
+              var item = o.projetos[id];
+              if (!item || typeof item.texto !== 'string') return;
+              window.localStorage.setItem(PREFIXO + id, JSON.stringify({ texto: item.texto, salvo: item.salvo || new Date().toISOString() }));
+              n++;
+            });
+            var agoraN = lerNota(chave);
+            campoN.value = agoraN ? agoraN.texto : '';
+            estado.textContent = 'Cópia restaurada: ' + n + ' projeto(s)';
+          } catch (e) {
+            estado.textContent = 'Arquivo inválido: escolha um .json baixado por “Baixar cópia de segurança”.';
+          }
+        };
+        leitor.readAsText(arq);
+      });
+    }
   }
 })();

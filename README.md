@@ -1,6 +1,6 @@
 # Polypus
 
-Site estático (HTML, CSS e JavaScript puro). As três ferramentas (receitas, distribuidor de verba e à vista ou parcelado) têm o núcleo em Rust, compilado para WebAssembly; o resultado já compilado fica em `wasm/`, então o site continua sem etapa de build para quem só quer abrir.
+Site estático (HTML, CSS e JavaScript puro). As quatro ferramentas (receitas, distribuidor de verba, à vista ou parcelado e consumo de cosméticos) têm o núcleo em Rust, compilado para WebAssembly; o resultado já compilado fica em `wasm/`, então o site continua sem etapa de build para quem só quer abrir.
 
 ## Rodar em localhost
 
@@ -30,6 +30,7 @@ Depois de mudar o Rust, recompile e faça commit da pasta `wasm/` junto: o GitHu
 - `css/polypus.css`: cores, fontes e layout.
 - `js/polypus.js`: tema claro/escuro, menu do celular, busca e filtros.
 - `index.html`, `ferramentas.html`, `projetos.html`: as páginas.
+- `projeto.html`: página de cada projeto (`projeto.html?id=<id>`), montada a partir de `js/dados.js`, com um campo de anotações salvo no navegador (localStorage) e cópia de segurança em .json.
 - `assets/logo-polypus.png`: logo do cabeçalho (a cor vem do tema, em `.logo-marca` no CSS).
 - `assets/polypus.svg`: ícone da aba.
 - `modelos/`: modelos 3D (.glb) dos projetos, ligados pelo campo `modelo` em `js/dados.js`. Veja `modelos/LEIAME.md`.
@@ -63,3 +64,11 @@ Os dados de cada pessoa ficam no localStorage do navegador (chave `pp-receitas-v
 - `rust/parcelas/src/calculo.rs`: rendimento no CDI, IR regressivo proporcional ao rendimento de cada resgate, valor necessário hoje e juros embutido.
 - `rust/parcelas/src/lib.rs`: o que o JavaScript enxerga (classe `Comparador`), com os textos do resultado.
 - Recompilar: tarefa "Polypus: compilar à vista ou parcelado (Rust)" ou `rust/parcelas/build.ps1` (Windows) / `rust/parcelas/build.sh` (Linux/macOS). Os valores ficam no localStorage (chave `pp-parcelas-v1`).
+
+## Consumo de cosméticos (Rust)
+- `cosmeticos.html`, `js/cosmeticos.js`, `css/cosmeticos.css`: tela da ferramenta.
+- `rust/cosmeticos/src/calculo.rs`: duração da embalagem, data em que acaba, data de compra (com antecedência) e gasto por uso, mês e ano.
+- `rust/cosmeticos/src/formato.rs`: dinheiro, quantidades (ml, g, unidades) e datas em pt-BR.
+- `rust/cosmeticos/src/arquivo.rs`: arquivo salvo/importado (.json e planilha .csv).
+- `rust/cosmeticos/src/lib.rs`: o que o JavaScript enxerga (classe `Necessaire`), com os textos do resultado.
+- Recompilar: tarefa "Polypus: compilar consumo de cosméticos (Rust)" ou `rust/cosmeticos/build.ps1` (Windows) / `rust/cosmeticos/build.sh` (Linux/macOS). Os dados ficam no localStorage (chave `pp-cosmeticos-v1`).

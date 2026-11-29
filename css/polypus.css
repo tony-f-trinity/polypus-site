@@ -265,3 +265,23 @@ main.interna { gap: 40px; padding-top: 32px; }
 .projeto-corpo .braco { color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
 .projeto-corpo .rodape-cartao { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .projeto-corpo .lado { font-size: 13px; color: var(--muted); }
+
+/* ---------- Página de um projeto ---------- */
+.projeto-titulo { text-decoration: none; }
+.projeto-titulo:hover { text-decoration: underline; text-underline-offset: 4px; }
+.pagina-projeto { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.pagina-projeto-lado { flex: 1 1 340px; min-width: 0; }
+.projeto-ficha { background: var(--surface); border: 2px solid var(--ink); }
+.projeto-ficha .projeto-corpo { gap: 12px; align-items: flex-start; }
+.projeto-ficha .lado { font-size: 13px; color: var(--muted); }
+.anotacoes { flex: 2 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 12px; border-top: 2px solid var(--ink); padding-top: 16px; }
+.anotacoes-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
+.anotacoes h2 { margin: 0; font-size: 1.6rem; }
+.anotacoes-ajuda, .anotacoes-aviso { margin: 0; font-size: 0.92rem; line-height: 1.55; }
+.anotacoes-aviso { font-size: 0.82rem; max-width: 70ch; }
+.anotacoes textarea {
+  font: inherit; font-size: 16px; line-height: 1.6; padding: 14px 16px; width: 100%; min-height: 320px; resize: vertical;
+  border: 2px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 0;
+}
+.anotacoes textarea:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.anotacoes-acoes .btn { font-size: 13px; padding: 10px 16px; }

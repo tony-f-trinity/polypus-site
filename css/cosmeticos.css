@@ -1,0 +1,116 @@
+/* Polypus · Consumo de cosméticos — estilos só desta ferramenta (usa os tokens de css/polypus.css)
+   Layout: duas colunas — produtos à esquerda, resultado (ordenado pela data de compra) à direita; empilha no celular. */
+:root {
+  --cs-ok: #2E7D4F;
+  --cs-comprar: #A85F0C;
+  --cs-trilho: rgba(77, 55, 57, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --cs-ok: #6FCB97; --cs-comprar: #EDAA5A; --cs-trilho: rgba(220, 201, 196, 0.16); }
+}
+:root[data-theme="dark"] { --cs-ok: #6FCB97; --cs-comprar: #EDAA5A; --cs-trilho: rgba(220, 201, 196, 0.16); }
+
+.bt-leve { font: inherit; font-size: 13px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 12px; min-height: 44px; cursor: pointer; }
+.bt-leve:hover { border-color: var(--ink); }
+.bt-perigo { color: var(--red); border-color: currentColor; }
+.bt-perigo:hover { background: var(--red); color: var(--on-red); border-color: var(--red); }
+
+.cs-carregando, .cs-erro-geral { border: 1.5px dashed var(--line); padding: 28px 24px; color: var(--muted); }
+.cs-erro-geral { border-color: var(--red); color: var(--ink); }
+.cs-dica { margin: 0; font-size: 13px; color: var(--muted); }
+.cs-vazio { margin: 0; color: var(--muted); padding: 12px 0; }
+
+.cs-colunas { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.cs-painel { display: flex; flex-direction: column; gap: 22px; min-width: 0; border-top: 2px solid var(--ink); padding-top: 20px; }
+.cs-painel h2 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
+.cs-rotulo { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.cs-painel input, .cs-painel select {
+  font: inherit; font-size: 16px; padding: 10px 12px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 0; min-width: 0; width: 100%;
+}
+.cs-painel input:focus-visible, .cs-painel select:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.cs-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.cs-antecedencia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; background: var(--surface); }
+.cs-antecedencia label { flex: 1 1 220px; font-size: 0.95rem; }
+.cs-antecedencia .cs-junto { flex: 0 0 140px; }
+.cs-antecedencia input { text-align: right; }
+
+.cs-lista { display: flex; flex-direction: column; gap: 14px; }
+.cs-produto { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1.5px solid var(--line); }
+.cs-linha-nome { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.cs-linha-nome .cs-nome { font-size: 1.05rem; }
+.cs-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cs-campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cs-campo-bt { justify-content: flex-end; }
+.cs-campo-bt .bt-leve { width: 100%; }
+.cs-junto { display: flex; align-items: stretch; min-width: 0; }
+.cs-junto > input { flex: 1 1 0; }
+.cs-junto > select { flex: 0 1 auto; width: auto; border-left: 0; }
+.cs-sufixo { display: grid; place-items: center; padding: 0 12px; min-width: 44px; border: 2px solid var(--ink); border-left: 0; background: var(--surface); font-size: 0.95rem; color: var(--muted); }
+.cs-del { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+.cs-del svg { width: 18px; height: 18px; }
+.cs-del:hover { border-color: var(--line); color: var(--red); }
+.cs-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Resultado ---------- */
+.cs-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.cs-resumo > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 14px; background: var(--bg); }
+.cs-resumo > div:first-child { background: var(--red); color: var(--on-red); }
+.cs-resumo > div:first-child .cs-rotulo, .cs-resumo > div:first-child .cs-detalhe { color: var(--on-red); }
+.cs-valor { font-size: 1.35rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cs-detalhe { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+
+.cs-resultado { display: flex; flex-direction: column; gap: 0; }
+.cs-item { display: flex; flex-direction: column; gap: 8px; padding: 16px 0 16px 14px; border-top: 1px solid var(--line); border-left: 4px solid var(--line); }
+.cs-item[data-estado="acabou"] { border-left-color: var(--red); }
+.cs-item[data-estado="comprar"] { border-left-color: var(--cs-comprar); }
+.cs-item[data-estado="ok"] { border-left-color: var(--cs-ok); }
+.cs-item-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 12px; flex-wrap: wrap; }
+.cs-item h3 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.cs-item p { margin: 0; }
+.cs-quando { font-size: 1rem; }
+.cs-datas, .cs-rendimento { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cs-selo { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border: 1.5px solid currentColor; white-space: nowrap; color: var(--muted); }
+.cs-selo.acabou { color: var(--on-red); background: var(--red); border-color: var(--red); }
+.cs-selo.comprar { color: var(--cs-comprar); }
+.cs-selo.ok { color: var(--cs-ok); }
+
+.cs-restante, .cs-parte { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--muted); }
+.cs-restante span, .cs-parte span { white-space: nowrap; min-width: 8.5em; }
+.cs-trilho { flex: 1; height: 6px; background: var(--cs-trilho); }
+.cs-trilho.fino { height: 3px; }
+.cs-trilho i { display: block; height: 100%; background: var(--muted); }
+.cs-trilho i.ok { background: var(--cs-ok); }
+.cs-trilho i.comprar { background: var(--cs-comprar); }
+.cs-trilho i.acabou { background: var(--red); }
+.cs-parte .cs-trilho i { background: var(--ink); }
+
+.cs-gastos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.cs-gastos div { min-width: 0; }
+.cs-gastos dt { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.cs-gastos dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.cs-incompletos { display: flex; flex-direction: column; gap: 8px; padding: 14px; margin-top: 8px; border: 2px dashed var(--line); }
+.cs-incompletos h3 { margin: 0; font-size: 1rem; }
+.cs-incompletos p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.cs-ir { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.cs-nota { margin: 0; font-size: 0.85rem; color: var(--muted); max-width: 65ch; line-height: 1.55; }
+
+/* ---------- Arquivo: exportar e importar ---------- */
+.cs-arquivo { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
+.cs-arquivo-msg { margin: 0; padding: 10px 12px; border-left: 4px solid var(--cs-ok); background: var(--surface); font-size: 0.9rem; }
+.cs-arquivo-msg.erro { border-left-color: var(--red); }
+.cs-arquivo-dica { margin: 0; font-size: 0.85rem; color: var(--muted); max-width: 62ch; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cs-trilho i { transition: width 0.3s ease; }
+}
+@media (max-width: 900px) {
+  .cs-colunas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .cs-grade { grid-template-columns: minmax(0, 1fr); }
+  .cs-produto { padding: 12px; }
+  .cs-valor { font-size: 1.15rem; }
+}
