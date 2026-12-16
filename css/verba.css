@@ -113,3 +113,32 @@
 .vb-arquivo-msg { margin: 0; padding: 10px 12px; border-left: 4px solid var(--vb-ok); background: var(--surface); font-size: 0.9rem; }
 .vb-arquivo-msg.erro { border-left-color: var(--red); }
 .vb-arquivo-dica { margin: 0; font-size: 0.85rem; color: var(--muted); max-width: 62ch; }
+
+/* ---------- Projetos: contêineres que juntam vários produtos ---------- */
+.vb-tabela.com-projetos .vb-cabeca { display: none; }
+.vb-tabela.com-projetos .vb-linha { grid-template-columns: minmax(0, 1fr) 116px 92px 128px 44px; }
+.vb-projeto { display: flex; flex-direction: column; gap: 8px; border: 2px solid var(--ink); padding: 10px; background: var(--surface); }
+.vb-projeto[data-travado] { border-color: var(--vb-trava); box-shadow: inset 4px 0 0 var(--vb-trava); }
+.vb-projeto-topo { display: grid; grid-template-columns: auto minmax(0, 1fr) 92px 44px; gap: 8px; align-items: center; }
+.vb-projeto-topo .vb-pnome { font-weight: 500; }
+.vb-projeto-corpo { display: flex; flex-direction: column; gap: 8px; padding-left: 10px; border-left: 2px solid var(--line); }
+.vb-projeto-corpo .vb-vazio { padding: 6px 0; font-size: 0.9rem; }
+.vb-projeto-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.vb-projeto-total { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vb-projeto-tag { display: inline-block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1.5px solid currentColor; color: var(--muted); margin-right: 8px; vertical-align: 0.1em; }
+.vb-projeto-topo .vb-projeto-tag { margin-right: 0; }
+.vb-avulsos { margin: 8px 0 0; }
+.vb-lista .vb-onde { font-size: 14px; }
+
+.vb-item-projeto { padding: 10px; border: 1.5px solid var(--line); }
+.vb-subitens { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--line); }
+.vb-pchip-mini { width: 20px; height: 20px; font-size: 0.75rem; margin-right: 8px; vertical-align: 0.05em; }
+
+@media (max-width: 520px) {
+  .vb-tabela.com-projetos .vb-linha { grid-template-columns: minmax(0, 1fr) 84px 44px; }
+  .vb-tabela.com-projetos .vb-linha .vb-onde { grid-column: 1 / 3; }
+  .vb-projeto-topo { grid-template-columns: minmax(0, 1fr) 84px 44px; }
+  .vb-projeto-topo .vb-projeto-tag { grid-column: 1 / -1; justify-self: start; }
+  .vb-projeto { padding: 8px; }
+  .vb-projeto-corpo { padding-left: 8px; }
+}

@@ -30,34 +30,104 @@ function guardar() {
   try { localStorage.setItem(CHAVE, d.exportar()); } catch (e) { /* modo privado: segue só na memória */ }
 }
 
-/* ---------- Lista editável ---------- */
+/* ---------- Lista editável ----------
+   Projetos são contêineres: cada um mostra os seus produtos dentro de uma caixa; os produtos
+   sem projeto aparecem depois, em "Produtos avulsos". */
+function linhaProduto(p, opcoes, projetos) {
+  const nome = h('input', { type: 'text', class: 'vb-nome', id: `vb-nome-${p.id}`, 'aria-label': 'Nome do produto', placeholder: 'Nome do produto', autocomplete: 'off' });
+  const preco = h('input', { type: 'text', class: 'vb-preco', inputmode: 'decimal', 'aria-label': 'Preço em reais', placeholder: '0,00', autocomplete: 'off' });
+  const prio = h('select', { 'aria-label': 'Prioridade' },
+    opcoes.map((o) => h('option', { value: o.prioridade }, `${o.prioridade}${o.prioridade === 5 ? ' · máx.' : o.prioridade === 0 ? ' · mín.' : ''}`)));
+  nome.value = p.nome;
+  preco.value = p.preco_campo;
+  prio.value = String(p.prioridade);
+  nome.addEventListener('input', () => { d.definir_nome(p.id, nome.value); atualizar(); });
+  preco.addEventListener('input', () => { d.definir_preco(p.id, preco.value); atualizar(); });
+  preco.addEventListener('blur', () => { preco.value = d.preco_campo(p.id); });
+  prio.addEventListener('change', () => { d.definir_prioridade(p.id, Number(prio.value)); atualizar(); });
+  const filhos = [nome, preco, prio];
+  if (projetos.length) {
+    const onde = h('select', { class: 'vb-onde', 'aria-label': 'Projeto do produto' },
+      h('option', { value: 0 }, 'Avulso'),
+      projetos.map((j) => h('option', { value: j.id }, j.nome.trim() || 'Projeto sem nome')));
+    onde.value = String(p.projeto || 0);
+    onde.addEventListener('change', () => {
+      d.definir_projeto(p.id, Number(onde.value)); desenharLista(); atualizar();
+      const n = $(`vb-nome-${p.id}`); if (n) n.focus();
+    });
+    filhos.push(onde);
+  }
+  filhos.push(h('button', { type: 'button', class: 'vb-del', 'aria-label': `Remover ${p.nome || 'produto'}`, title: 'Remover produto', html: ICONE_X,
+    onclick: () => { d.remover(p.id); desenharLista(); atualizar(); } }));
+  return h('div', { class: 'vb-linha', id: `vb-linha-${p.id}`, 'data-travado': p.travado ? 'true' : null }, filhos);
+}
+
+function caixaProjeto(j, dentro, opcoes, projetos) {
+  const nome = h('input', { type: 'text', class: 'vb-pnome', id: `vb-pnome-${j.id}`, 'aria-label': 'Nome do projeto', placeholder: 'Nome do projeto', autocomplete: 'off' });
+  nome.value = j.nome;
+  nome.addEventListener('input', () => {
+    d.definir_nome_projeto(j.id, nome.value);
+    // o nome aparece nos seletores "Projeto" de cada produto
+    document.querySelectorAll(`.vb-onde option[value="${j.id}"]`).forEach((o) => { o.textContent = nome.value.trim() || 'Projeto sem nome'; });
+    atualizar();
+  });
+  const prio = h('select', { 'aria-label': 'Prioridade do projeto' },
+    opcoes.map((o) => h('option', { value: o.prioridade }, `${o.prioridade}${o.prioridade === 5 ? ' · máx.' : o.prioridade === 0 ? ' · mín.' : ''}`)));
+  prio.value = String(j.prioridade);
+  prio.addEventListener('change', () => { d.definir_prioridade_projeto(j.id, Number(prio.value)); atualizar(); });
+  const del = h('button', { type: 'button', class: 'vb-del', 'aria-label': `Desfazer o projeto ${j.nome || 'sem nome'}`, title: 'Desfazer o projeto (os produtos ficam como avulsos)', html: ICONE_X,
+    onclick: () => { d.remover_projeto(j.id, false); desenharLista(); atualizar(); } });
+  return h('div', { class: 'vb-projeto', id: `vb-projeto-${j.id}`, 'data-travado': j.travado ? 'true' : null },
+    h('div', { class: 'vb-projeto-topo' },
+      h('span', { class: 'vb-rotulo vb-projeto-tag' }, 'Projeto'),
+      nome, prio, del),
+    h('div', { class: 'vb-projeto-corpo' },
+      dentro.length ? dentro.map((p) => linhaProduto(p, opcoes, projetos))
+        : h('p', { class: 'vb-vazio' }, 'Projeto vazio. Adicione produtos aqui ou mova produtos avulsos para ele.')),
+    h('div', { class: 'vb-projeto-pe' },
+      h('button', { type: 'button', class: 'bt-leve', onclick: () => {
+        const id = d.adicionar(); d.definir_projeto(id, j.id); desenharLista(); atualizar(); const n = $(`vb-nome-${id}`); if (n) n.focus();
+      } }, '+ Produto neste projeto'),
+      h('span', { class: 'vb-projeto-total', id: `vb-ptotal-${j.id}` })));
+}
+
 function desenharLista() {
   const lista = $('vb-lista');
   const produtos = JSON.parse(d.produtos());
-  if (!produtos.length) {
-    lista.replaceChildren(h('p', { class: 'vb-vazio' }, 'Nenhum produto. Use “Adicionar produto” para começar.'));
+  const projetos = JSON.parse(d.projetos());
+  lista.parentElement.classList.toggle('com-projetos', projetos.length > 0);
+  if (!produtos.length && !projetos.length) {
+    lista.replaceChildren(h('p', { class: 'vb-vazio' }, 'Nenhum produto. Use “Adicionar produto” ou “Novo projeto” para começar.'));
     return;
   }
   const opcoes = JSON.parse(d.pesos());
-  lista.replaceChildren(...produtos.map((p) => {
-    const nome = h('input', { type: 'text', class: 'vb-nome', id: `vb-nome-${p.id}`, 'aria-label': 'Nome do produto', placeholder: 'Nome do produto', autocomplete: 'off' });
-    const preco = h('input', { type: 'text', class: 'vb-preco', inputmode: 'decimal', 'aria-label': 'Preço em reais', placeholder: '0,00', autocomplete: 'off' });
-    const prio = h('select', { 'aria-label': 'Prioridade' },
-      opcoes.map((o) => h('option', { value: o.prioridade }, `${o.prioridade}${o.prioridade === 5 ? ' · máx.' : o.prioridade === 0 ? ' · mín.' : ''}`)));
-    nome.value = p.nome;
-    preco.value = p.preco_campo;
-    prio.value = String(p.prioridade);
-    nome.addEventListener('input', () => { d.definir_nome(p.id, nome.value); atualizar(); });
-    preco.addEventListener('input', () => { d.definir_preco(p.id, preco.value); atualizar(); });
-    preco.addEventListener('blur', () => { preco.value = d.preco_campo(p.id); });
-    prio.addEventListener('change', () => { d.definir_prioridade(p.id, Number(prio.value)); atualizar(); });
-    const del = h('button', { type: 'button', class: 'vb-del', 'aria-label': `Remover ${p.nome || 'produto'}`, title: 'Remover', html: ICONE_X,
-      onclick: () => { d.remover(p.id); desenharLista(); atualizar(); } });
-    return h('div', { class: 'vb-linha', id: `vb-linha-${p.id}`, 'data-travado': p.travado ? 'true' : null }, nome, preco, prio, del);
-  }));
+  const avulsos = produtos.filter((p) => !p.projeto);
+  const partes = projetos.map((j) => caixaProjeto(j, produtos.filter((p) => p.projeto === j.id), opcoes, projetos));
+  if (projetos.length) partes.push(h('p', { class: 'vb-rotulo vb-avulsos' }, 'Produtos avulsos'));
+  if (avulsos.length) partes.push(...avulsos.map((p) => linhaProduto(p, opcoes, projetos)));
+  else if (projetos.length) partes.push(h('p', { class: 'vb-vazio' }, 'Nenhum produto avulso.'));
+  lista.replaceChildren(...partes);
 }
 
 /* ---------- Resultado ---------- */
+function linhaResultado(i, dentroDeProjeto) {
+  const tipo = i.projeto ? 'projeto' : 'produto';
+  return h('div', { class: `vb-item${i.projeto ? ' vb-item-projeto' : ''}` },
+    h('button', { type: 'button', class: 'vb-trava', id: `vb-trava-${tipo}-${i.id}`, 'data-id': i.id, 'data-tipo': tipo, 'aria-pressed': String(i.travado),
+      'aria-label': i.rotulo_trava, title: i.travado ? 'Destravar o mínimo' : 'Travar este valor como mínimo', html: i.travado ? ICONE_FECHADO : ICONE_ABERTO }),
+    h('span', { class: 'vb-item-nome' },
+      i.projeto && h('span', { class: 'vb-projeto-tag' }, 'Projeto'),
+      dentroDeProjeto && h('span', { class: 'vb-pchip vb-pchip-mini', 'data-p': i.prioridade, title: `Prioridade ${i.prioridade} dentro do projeto` }, i.prioridade),
+      i.nome),
+    h('span', { class: 'vb-item-valor' }, i.alocado, ' ', h('small', null, `/ ${i.preco}`)),
+    h('div', { class: 'vb-item-barra' },
+      h('div', { class: 'vb-trilho' }, h('i', { class: i.estado, style: `width:${(i.fracao * 100).toFixed(2)}%` }),
+        i.marca_minimo != null && h('b', { class: 'vb-marca', style: `left:${(i.marca_minimo * 100).toFixed(2)}%`, 'aria-hidden': 'true' })),
+      h('span', { class: `vb-selo ${i.estado}` }, i.etiqueta)),
+    i.itens && h('div', { class: 'vb-subitens', role: 'group', 'aria-label': `Produtos do projeto ${i.nome}` },
+      i.itens.map((sub) => linhaResultado(sub, true))));
+}
+
 function atualizar(focarId) {
   guardar();
   const r = JSON.parse(d.resultado());
@@ -73,9 +143,16 @@ function atualizar(focarId) {
   aviso.hidden = !r.aviso;
   aviso.textContent = r.aviso || '';
 
-  // marca na lista quem está travado
-  const travados = new Set(r.faixas.flatMap((f) => f.itens.filter((i) => i.travado).map((i) => i.id)));
+  // marca na lista quem está travado e atualiza o total de cada projeto
+  const todos = r.faixas.flatMap((f) => f.itens.flatMap((i) => [i, ...(i.itens || [])]));
+  const travados = new Set(todos.filter((i) => i.travado && !i.projeto).map((i) => i.id));
+  const pTravados = new Set(todos.filter((i) => i.travado && i.projeto).map((i) => i.id));
   document.querySelectorAll('.vb-linha').forEach((l) => l.toggleAttribute('data-travado', travados.has(Number(l.id.slice(9)))));
+  document.querySelectorAll('.vb-projeto').forEach((c) => c.toggleAttribute('data-travado', pTravados.has(Number(c.id.slice(11)))));
+  for (const j of JSON.parse(d.projetos())) {
+    const t = $(`vb-ptotal-${j.id}`);
+    if (t) t.textContent = `${j.total_produtos} ${j.total_produtos === 1 ? 'produto' : 'produtos'} · ${j.total}`;
+  }
 
   const out = $('vb-resultado');
   if (r.vazio) {
@@ -88,15 +165,7 @@ function atualizar(focarId) {
         h('span', { class: 'vb-pchip', 'data-p': f.prioridade }, f.prioridade),
         `Prioridade ${f.prioridade} `, h('small', null, `peso ×${f.peso}`)),
       h('span', { class: 'vb-faixa-soma' }, f.soma)),
-    f.itens.map((i) => h('div', { class: 'vb-item' },
-      h('button', { type: 'button', class: 'vb-trava', id: `vb-trava-${i.id}`, 'data-id': i.id, 'aria-pressed': String(i.travado),
-        'aria-label': i.rotulo_trava, title: i.travado ? 'Destravar o mínimo' : 'Travar este valor como mínimo', html: i.travado ? ICONE_FECHADO : ICONE_ABERTO }),
-      h('span', { class: 'vb-item-nome' }, i.nome),
-      h('span', { class: 'vb-item-valor' }, i.alocado, ' ', h('small', null, `/ ${i.preco}`)),
-      h('div', { class: 'vb-item-barra' },
-        h('div', { class: 'vb-trilho' }, h('i', { class: i.estado, style: `width:${(i.fracao * 100).toFixed(2)}%` }),
-          i.marca_minimo != null && h('b', { class: 'vb-marca', style: `left:${(i.marca_minimo * 100).toFixed(2)}%`, 'aria-hidden': 'true' })),
-        h('span', { class: `vb-selo ${i.estado}` }, i.etiqueta)))))));
+    f.itens.map((i) => linhaResultado(i, false)))));
   if (focarId) { const b = $(focarId); if (b) b.focus(); }
 }
 
@@ -123,7 +192,7 @@ function importar(arquivo, aoTrocar) {
       avisoArquivo(`Não foi possível importar “${arquivo.name}”. ${(e && e.message) || e}`, true);
       return;
     }
-    if (d.total_produtos() && !confirm(`Trocar a lista atual (${d.resumo()}) pela do arquivo (${novo.resumo()})?`)) { novo.free(); return; }
+    if ((d.total_produtos() || d.total_projetos()) && !confirm(`Trocar a lista atual (${d.resumo()}) pela do arquivo (${novo.resumo()})?`)) { novo.free(); return; }
     d.free(); d = novo;
     aoTrocar();
     avisoArquivo(`Lista importada de “${arquivo.name}”: ${d.resumo()}.`);
@@ -167,13 +236,16 @@ async function iniciar() {
         h('button', { type: 'button', class: 'btn', onclick: () => {
           const id = d.adicionar(); desenharLista(); atualizar(); const n = $(`vb-nome-${id}`); if (n) n.focus();
         } }, '+ Adicionar produto'),
+        h('button', { type: 'button', class: 'btn', onclick: () => {
+          const id = d.adicionar_projeto(); desenharLista(); atualizar(); const n = $(`vb-pnome-${id}`); if (n) n.focus();
+        } }, '+ Novo projeto'),
         h('button', { type: 'button', class: 'bt-leve', onclick: () => { d.destravar_todos(); atualizar(); } }, 'Destravar todos'),
         h('button', { type: 'button', class: 'bt-leve', onclick: () => {
-          if (d.total_produtos() && !confirm('Trocar a lista atual pelo exemplo?')) return;
+          if ((d.total_produtos() || d.total_projetos()) && !confirm('Trocar a lista atual pelo exemplo?')) return;
           d.restaurar_exemplo(); verba.value = d.verba_campo(); desenharLista(); atualizar();
         } }, 'Restaurar exemplo'),
         h('button', { type: 'button', class: 'bt-leve bt-perigo', onclick: () => {
-          if (d.total_produtos() && !confirm('Apagar todos os produtos da lista?')) return;
+          if ((d.total_produtos() || d.total_projetos()) && !confirm('Apagar todos os produtos e projetos da lista?')) return;
           d.limpar(); desenharLista(); atualizar();
         } }, 'Limpar lista')),
       h('div', { class: 'vb-arquivo' },
@@ -184,7 +256,7 @@ async function iniciar() {
           h('button', { type: 'button', class: 'bt-leve', onclick: () => escolher.click() }, 'Importar…'),
           escolher),
         h('p', { class: 'vb-arquivo-msg', id: 'vb-arquivo-msg', role: 'status', hidden: true }),
-        h('p', { class: 'vb-arquivo-dica' }, 'O .json guarda a lista exatamente como está. A planilha abre no Excel ou no Google Planilhas com as colunas Produto, Preço, Prioridade e Mínimo travado; dá para editar lá e importar de volta.'))),
+        h('p', { class: 'vb-arquivo-dica' }, 'O .json guarda a lista exatamente como está. A planilha abre no Excel ou no Google Planilhas com as colunas Produto, Preço, Prioridade, Mínimo travado e Projeto; dá para editar lá e importar de volta.'))),
     h('section', { class: 'vb-painel', 'aria-label': 'Resultado', 'aria-live': 'polite' },
       h('h2', null, 'Distribuição'),
       h('div', { class: 'vb-resumo' },
@@ -193,13 +265,15 @@ async function iniciar() {
       h('div', { class: 'vb-barra', id: 'vb-barra', role: 'img', 'aria-label': '' }, h('i', { class: 'l', id: 'vb-barra-l' }), h('i', { class: 'a', id: 'vb-barra-a' })),
       h('p', { class: 'vb-aviso', id: 'vb-aviso', hidden: true }),
       h('div', { id: 'vb-resultado' }),
-      h('p', { class: 'vb-nota' }, 'A porcentagem do preço que cada produto recebe é proporcional ao peso da sua prioridade: um produto de prioridade 5 (peso 6) recebe seis vezes a porcentagem de um de prioridade 0 (peso 1). Quando um produto atinge o preço cheio, o excedente volta para os demais. O cadeado trava o valor atual como mínimo: o produto continua na divisão e pode receber mais, mas não fica abaixo do mínimo se as prioridades mudarem ou a verba diminuir. Só quando a verba não cobre a soma dos mínimos eles são reduzidos, na mesma proporção.'))));
+      h('p', { class: 'vb-nota' }, 'A porcentagem do preço que cada produto recebe é proporcional ao peso da sua prioridade: um produto de prioridade 5 (peso 6) recebe seis vezes a porcentagem de um de prioridade 0 (peso 1). Quando um produto atinge o preço cheio, o excedente volta para os demais. O cadeado trava o valor atual como mínimo: o produto continua na divisão e pode receber mais, mas não fica abaixo do mínimo se as prioridades mudarem ou a verba diminuir. Só quando a verba não cobre a soma dos mínimos eles são reduzidos, na mesma proporção.'),
+      h('p', { class: 'vb-nota' }, 'Um projeto junta vários produtos num só item: ele entra na divisão com a prioridade dele e o preço igual à soma dos produtos. O valor que o projeto recebe é então repartido entre os produtos de dentro, pela prioridade de cada um. Dá para travar o projeto inteiro ou um produto de dentro; o projeto nunca recebe menos que a soma dos mínimos dos seus produtos.'))));
 
   // Travar = guardar o valor de agora; destravar = voltar à divisão
   $('vb-resultado').addEventListener('click', (e) => {
     const b = e.target.closest('.vb-trava');
     if (!b) return;
-    d.alternar_trava(Number(b.dataset.id));
+    if (b.dataset.tipo === 'projeto') d.alternar_trava_projeto(Number(b.dataset.id));
+    else d.alternar_trava(Number(b.dataset.id));
     atualizar(b.id);
   });
 

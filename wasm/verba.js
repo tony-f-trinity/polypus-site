@@ -242,8 +242,41 @@ export class Distribuidor {
         const ret = wasm.distribuidor_total_produtos(this.__wbg_ptr);
         return ret >>> 0;
     }
+    /**
+     * @returns {number}
+     */
+    total_projetos() {
+        const ret = wasm.distribuidor_total_projetos(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Põe o produto dentro de um projeto (`projeto` = 0 o deixa avulso). Um mínimo travado do
+     * produto passa a valer dentro do novo projeto.
+     * @param {number} produto
+     * @param {number} projeto
+     */
+    definir_projeto(produto, projeto) {
+        wasm.distribuidor_definir_projeto(this.__wbg_ptr, produto, projeto);
+    }
     destravar_todos() {
         wasm.distribuidor_destravar_todos(this.__wbg_ptr);
+    }
+    /**
+     * Desfaz o projeto. Com `apagar_produtos`, apaga também os produtos dele; senão eles
+     * continuam na lista como avulsos.
+     * @param {number} id
+     * @param {boolean} apagar_produtos
+     */
+    remover_projeto(id, apagar_produtos) {
+        wasm.distribuidor_remover_projeto(this.__wbg_ptr, id, apagar_produtos);
+    }
+    /**
+     * Cria um projeto vazio (prioridade 3). Devolve o id.
+     * @returns {number}
+     */
+    adicionar_projeto() {
+        const ret = wasm.distribuidor_adicionar_projeto(this.__wbg_ptr);
+        return ret >>> 0;
     }
     restaurar_exemplo() {
         wasm.distribuidor_restaurar_exemplo(this.__wbg_ptr);
@@ -254,6 +287,30 @@ export class Distribuidor {
      */
     definir_prioridade(id, prioridade) {
         wasm.distribuidor_definir_prioridade(this.__wbg_ptr, id, prioridade);
+    }
+    /**
+     * @param {number} id
+     * @param {string} nome
+     */
+    definir_nome_projeto(id, nome) {
+        const ptr0 = passStringToWasm0(nome, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.distribuidor_definir_nome_projeto(this.__wbg_ptr, id, ptr0, len0);
+    }
+    /**
+     * Como `alternar_trava`, para o projeto inteiro: guarda o valor que o projeto recebe agora
+     * como mínimo garantido.
+     * @param {number} id
+     */
+    alternar_trava_projeto(id) {
+        wasm.distribuidor_alternar_trava_projeto(this.__wbg_ptr, id);
+    }
+    /**
+     * @param {number} id
+     * @param {number} prioridade
+     */
+    definir_prioridade_projeto(id, prioridade) {
+        wasm.distribuidor_definir_prioridade_projeto(this.__wbg_ptr, id, prioridade);
     }
     /**
      * Lista vazia, sem verba.
@@ -397,6 +454,26 @@ export class Distribuidor {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
             wasm.distribuidor_produtos(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Projetos na ordem em que foram criados, prontos para os campos (JSON).
+     * @returns {string}
+     */
+    projetos() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.distribuidor_projetos(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred1_0 = r0;

@@ -8,10 +8,16 @@
 //! ```text
 //! Verba;2.500,00
 //!
-//! Produto;Preço;Prioridade;Mínimo travado
-//! Aluguel;1.200,00;5;
-//! Viagem de fim de ano;1.800,00;0;275,37
+//! Projeto;Reforma do banheiro;3;
+//!
+//! Produto;Preço;Prioridade;Mínimo travado;Projeto
+//! Aluguel;1.200,00;5;;
+//! Viagem de fim de ano;1.800,00;0;275,37;
+//! Mão de obra;450,00;5;;Reforma do banheiro
 //! ```
+//!
+//! As linhas "Projeto" (nome, prioridade e mínimo travado do projeto) são opcionais: um produto
+//! cuja coluna Projeto cita um projeto que não foi declarado cria esse projeto com prioridade 3.
 //!
 //! Na importação o formato é detectado sozinho. No CSV, a linha "Verba" é opcional, o
 //! cabeçalho é opcional, a prioridade vazia vira 3 e o mínimo vazio quer dizer sem trava.
@@ -19,7 +25,7 @@
 
 use crate::distribuir::PRIORIDADE_MAX;
 use crate::formato;
-use crate::{Dados, Produto, VERSAO_FORMATO};
+use crate::{Dados, Produto, Projeto, VERSAO_FORMATO};
 
 pub const MARCA: &str = "polypus-verba";
 const PRIORIDADE_PADRAO: u8 = 3;
@@ -46,12 +52,25 @@ fn celula(texto: &str) -> String {
 pub fn para_csv(dados: &Dados) -> String {
     let mut s = String::from("\u{feff}");
     s += &format!("Verba;{}\r\n\r\n", formato::campo(dados.verba));
-    s += "Produto;Preço;Prioridade;Mínimo travado\r\n";
+    for j in &dados.projetos {
+        let minimo = j.travado.map(formato::campo).unwrap_or_default();
+        s += &format!("Projeto;{};{};{}\r\n", celula(&nome_projeto(j)), j.prioridade, minimo);
+    }
+    if !dados.projetos.is_empty() {
+        s += "\r\n";
+    }
+    s += "Produto;Preço;Prioridade;Mínimo travado;Projeto\r\n";
     for p in &dados.produtos {
         let minimo = p.travado.map(formato::campo).unwrap_or_default();
-        s += &format!("{};{};{};{}\r\n", celula(&p.nome), formato::campo(p.preco), p.prioridade, minimo);
+        let projeto = p.projeto.and_then(|id| dados.projetos.iter().find(|j| j.id == id)).map(nome_projeto).unwrap_or_default();
+        s += &format!("{};{};{};{};{}\r\n", celula(&p.nome), formato::campo(p.preco), p.prioridade, minimo, celula(&projeto));
     }
     s
+}
+
+/// Na planilha o projeto é achado pelo nome; projeto sem nome ganha um.
+fn nome_projeto(j: &Projeto) -> String {
+    if j.nome.trim().is_empty() { format!("Projeto {}", j.id) } else { j.nome.trim().to_string() }
 }
 
 // ---------- Importar ----------
@@ -159,6 +178,28 @@ fn ler_csv(texto: &str) -> Result<(Dados, bool), String> {
             viu_verba = true;
             continue;
         }
+        // "Projeto;Nome;Prioridade;Mínimo" (um produto chamado "Projeto" tem um preço na 2ª coluna)
+        if primeira == "projeto" && !get(1).is_empty() && formato::ler_centavos_estrito(get(1)).is_none() {
+            let nome = get(1).trim_start_matches('\'').to_string();
+            if dados.projetos.iter().any(|j| j.nome == nome) {
+                return Err(format!("Linha {n}: o projeto \"{nome}\" aparece mais de uma vez."));
+            }
+            let prioridade = match get(2) {
+                "" => PRIORIDADE_PADRAO,
+                t => t
+                    .parse::<u8>()
+                    .ok()
+                    .filter(|p| *p <= PRIORIDADE_MAX)
+                    .ok_or_else(|| format!("Linha {n}: a prioridade \"{t}\" do projeto deve ser um número de 0 a 5."))?,
+            };
+            let travado = match get(3) {
+                "" => None,
+                t => Some(formato::ler_centavos_estrito(t).ok_or_else(|| format!("Linha {n}: o mínimo \"{t}\" do projeto não é um valor válido."))?),
+            };
+            let id = dados.projetos.len() as u32 + 1;
+            dados.projetos.push(Projeto { id, nome, prioridade, travado });
+            continue;
+        }
         if dados.produtos.is_empty() && matches!(primeira.as_str(), "produto" | "nome" | "item") {
             continue; // cabeçalho
         }
@@ -179,10 +220,21 @@ fn ler_csv(texto: &str) -> Result<(Dados, bool), String> {
             "" => None,
             t => Some(formato::ler_centavos_estrito(t).ok_or_else(|| format!("Linha {n}: o mínimo \"{t}\" não é um valor válido."))?),
         };
-        dados.produtos.push(Produto { id: 0, nome, preco, prioridade, travado });
+        let projeto = match get(4).trim_start_matches('\'') {
+            "" => None,
+            nome => Some(match dados.projetos.iter().find(|j| j.nome == nome) {
+                Some(j) => j.id,
+                None => {
+                    let id = dados.projetos.len() as u32 + 1;
+                    dados.projetos.push(Projeto { id, nome: nome.to_string(), prioridade: PRIORIDADE_PADRAO, travado: None });
+                    id
+                }
+            }),
+        };
+        dados.produtos.push(Produto { id: 0, nome, preco, prioridade, travado, projeto });
     }
     if dados.produtos.is_empty() && !viu_verba {
-        return Err("Não encontrei produtos nem verba no arquivo. Use colunas Produto; Preço; Prioridade; Mínimo travado.".into());
+        return Err("Não encontrei produtos nem verba no arquivo. Use colunas Produto; Preço; Prioridade; Mínimo travado; Projeto.".into());
     }
     Ok((dados, viu_verba))
 }
@@ -212,6 +264,22 @@ mod testes {
         esperado.produtos.iter_mut().for_each(|p| p.id = 0);
         assert_eq!(volta.produtos, esperado.produtos);
         assert_eq!(ler(&para_csv(&d)).unwrap().verba, d.verba);
+    }
+
+    #[test]
+    fn csv_guarda_os_projetos() {
+        let mut d = exemplo();
+        d.projetos[0].travado = Some(50000);
+        let lido = ler(&para_csv(&d)).unwrap();
+        assert_eq!(lido.projetos, d.projetos);
+        let reforma: Vec<&str> = lido.produtos.iter().filter(|p| p.projeto == Some(1)).map(|p| p.nome.as_str()).collect();
+        assert_eq!(reforma, ["Piso do banheiro", "Mão de obra", "Louças e metais"]);
+        // projeto citado só na coluna cria o projeto; produto chamado "Projeto" continua produto
+        let d = ler("Projeto;12,50;5\nTinta;80;4;;Pintura\nRolo;20;2;;Pintura").unwrap();
+        assert_eq!(d.produtos[0].nome, "Projeto");
+        assert_eq!(d.projetos.len(), 1);
+        assert_eq!(d.projetos[0].nome, "Pintura");
+        assert_eq!(d.produtos[2].projeto, Some(1));
     }
 
     #[test]
