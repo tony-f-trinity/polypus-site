@@ -1,8 +1,9 @@
 //! O algoritmo de distribuição. Tudo em centavos inteiros, sem ponto flutuante.
 //!
-//! Cada produto recebe uma parte proporcional a (peso × preço), com peso = prioridade + 1.
-//! Assim a porcentagem do preço coberta é proporcional ao peso. Essa parte fica sempre entre
-//! um piso e um teto:
+//! Cada item recebe uma parte proporcional ao peso da sua prioridade (peso = prioridade + 1).
+//! Assim todos os itens da mesma prioridade recebem o mesmo valor, e um item de prioridade 5
+//! (peso 6) recebe seis vezes o valor de um de prioridade 0 (peso 1). Essa parte fica sempre
+//! entre um piso e um teto:
 //!   - teto: o preço cheio. O que passaria dele volta para os outros;
 //!   - piso: o mínimo travado (0 para quem não está travado). Um produto travado nunca recebe
 //!     menos que o mínimo, mesmo que as prioridades mudem ou a verba diminua; se a divisão
@@ -83,10 +84,10 @@ pub fn distribuir(verba: i64, itens: &[Item]) -> Distribuicao {
         return Distribuicao { alocado, restante: 0, soma_minimos, minimo_cortado: true };
     }
 
-    // Divisão proporcional a (peso × preço), presa entre piso e preço. Procura o fator λ em que
+    // Divisão proporcional ao peso, presa entre piso e preço. Procura o fator λ em que
     // a soma de clamp(λ × chave, piso, preço) fecha a verba: a cada passo, quem fura o piso ou o
     // teto é fixado nele (primeiro o lado que mais pesa) e o resto é redividido.
-    let chave = |k: usize| peso(itens[k].prioridade) as i128 * itens[k].preco as i128;
+    let chave = |k: usize| peso(itens[k].prioridade) as i128;
     let mut livres = validos;
     let mut resto = verba as i128;
     loop {
@@ -165,9 +166,22 @@ mod testes {
     }
 
     #[test]
+    fn mesma_prioridade_recebe_o_mesmo_valor() {
+        // preços bem diferentes, mesma prioridade: valores iguais
+        let d = distribuir(9000, &[it(50000, 3), it(10000, 3), it(80000, 3)]);
+        assert_eq!(d.alocado, vec![3000, 3000, 3000]);
+        // prioridade 5 (peso 6) recebe 6× o valor da prioridade 0 (peso 1), qualquer que seja o preço
+        let d = distribuir(7000, &[it(90000, 5), it(20000, 0), it(5000, 0)]);
+        assert_eq!(d.alocado, vec![5250, 875, 875]);
+        // quem enche no preço para de receber; os outros da faixa continuam iguais entre si
+        let d = distribuir(9000, &[it(1000, 2), it(50000, 2), it(60000, 2)]);
+        assert_eq!(d.alocado, vec![1000, 4000, 4000]);
+    }
+
+    #[test]
     fn excedente_volta_para_os_outros() {
         // o barato de prioridade alta enche e o resto vai para o outro
-        // W = 6×1000 + 1×2000 = 8000; 2500 × 6 ≥ 8000, então o primeiro enche
+        // 2500 × 6/7 ≥ 1000, então o primeiro enche
         let d = distribuir(2500, &[it(1000, 5), it(2000, 0)]);
         assert_eq!(d.alocado, vec![1000, 1500]);
     }
@@ -267,7 +281,7 @@ mod testes {
     fn referencia(verba: i64, itens: &[Item]) -> Vec<f64> {
         let f = |l: f64| -> Vec<f64> {
             itens.iter().map(|i| if i.preco <= 0 { 0.0 } else {
-                (l * (peso(i.prioridade) * i.preco) as f64).clamp(i.piso() as f64, i.preco as f64)
+                (l * peso(i.prioridade) as f64).clamp(i.piso() as f64, i.preco as f64)
             }).collect()
         };
         let (mut lo, mut hi) = (0.0f64, 1.0f64);

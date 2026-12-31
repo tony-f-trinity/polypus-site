@@ -10,7 +10,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap">
 <link rel="stylesheet" href="css/polypus.css">
 <link rel="stylesheet" href="css/verba.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="modulepreload" href="js/verba.js">
+<link rel="modulepreload" href="js/verba-icones.js">
 <link rel="modulepreload" href="wasm/verba.js">
+<link rel="preload" href="wasm/verba_bg.wasm" as="fetch" type="application/wasm" crossorigin>
 <script>try{var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
 </head>
 <body>
@@ -43,13 +47,13 @@
   <div class="cabeca-pagina">
     <p class="trilha"><a href="index.html">Início</a> / <a href="ferramentas.html">Ferramentas</a> / Distribuidor de verba por prioridade</p>
     <h1><span class="marca">Distribuidor de verba</span> por prioridade</h1>
-    <p>Informe quanto você tem e cadastre os produtos com preço e prioridade de 0 a 5. Todos recebem uma parte da verba; quanto maior a prioridade, maior a porcentagem do preço coberta. Use o cadeado para garantir um valor mínimo a um produto. Para juntar vários produtos de um mesmo objetivo, crie um <strong>projeto</strong>: ele entra na divisão como um item só, e o valor que recebe é repartido entre os produtos de dentro.</p>
+    <p>Informe quanto você tem, cadastre os produtos com preço e prioridade (0 a 5) e veja quanto vai para cada um: itens da mesma prioridade recebem o mesmo valor, e quanto maior a prioridade, maior o valor. Junte produtos em <strong>projetos</strong>, organize com <strong>tags</strong> coloridas e imagens, e trave mínimos com o cadeado.</p>
   </div>
   <div id="vb-app">
     <p class="vb-carregando">Carregando o distribuidor…</p>
     <noscript><p class="mudo">Ative o JavaScript do navegador para usar o distribuidor.</p></noscript>
   </div>
-  <p class="vb-dica">A lista fica salva só neste navegador; use <strong>Exportar</strong> para guardar uma cópia ou levar para outro aparelho. Os cálculos rodam em Rust, compilado para WebAssembly, sempre em centavos inteiros.</p>
+  <p class="vb-dica">A lista fica salva só neste navegador; use <strong>Baixar planilha (.csv)</strong> para guardar uma cópia ou levar para outro aparelho. Os cálculos rodam em Rust, compilado para WebAssembly, sempre em centavos inteiros.</p>
 </main>
 <footer class="rodape">
   <div class="wrap rodape-dentro">

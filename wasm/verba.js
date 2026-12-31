@@ -33,15 +33,6 @@ function addHeapObject(obj) {
     return idx;
 }
 
-let cachedDataViewMemory0 = null;
-
-function getDataViewMemory0() {
-    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
-        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
-    }
-    return cachedDataViewMemory0;
-}
-
 let WASM_VECTOR_LEN = 0;
 
 const cachedTextEncoder = (typeof TextEncoder !== 'undefined' ? new TextEncoder('utf-8') : { encode: () => { throw Error('TextEncoder not available') } } );
@@ -98,6 +89,15 @@ function passStringToWasm0(arg, malloc, realloc) {
     return ptr;
 }
 
+let cachedDataViewMemory0 = null;
+
+function getDataViewMemory0() {
+    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
+        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
+    }
+    return cachedDataViewMemory0;
+}
+
 function getObject(idx) { return heap[idx]; }
 
 function dropObject(idx) {
@@ -140,6 +140,15 @@ export class Distribuidor {
         wasm.__wbg_distribuidor_free(ptr, 0);
     }
     /**
+     * Tira a tag de todos os produtos.
+     * @param {string} tag
+     */
+    apagar_tag(tag) {
+        const ptr0 = passStringToWasm0(tag, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.distribuidor_apagar_tag(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
      * Preço como deve aparecer no campo depois de sair dele ("1.234,56").
      * @param {number} id
      * @returns {string}
@@ -157,7 +166,7 @@ export class Distribuidor {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -177,7 +186,7 @@ export class Distribuidor {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -185,36 +194,38 @@ export class Distribuidor {
      * @param {string} nome
      */
     definir_nome(id, nome) {
-        const ptr0 = passStringToWasm0(nome, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+        const ptr0 = passStringToWasm0(nome, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len0 = WASM_VECTOR_LEN;
         wasm.distribuidor_definir_nome(this.__wbg_ptr, id, ptr0, len0);
     }
     /**
-     * Planilha CSV (separada por `;`, valores em reais) para baixar como `.csv`.
-     * @returns {string}
+     * Tags separadas por vírgula ("casa, lazer").
+     * @param {number} id
+     * @param {string} texto
      */
-    exportar_csv() {
-        let deferred1_0;
-        let deferred1_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.distribuidor_exportar_csv(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred1_0 = r0;
-            deferred1_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
-        }
+    definir_tags(id, texto) {
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.distribuidor_definir_tags(this.__wbg_ptr, id, ptr0, len0);
+    }
+    /**
+     * Troca o nome de uma tag em todos os produtos. Se o novo nome já existe, as duas viram uma.
+     * @param {string} antiga
+     * @param {string} nova
+     */
+    renomear_tag(antiga, nova) {
+        const ptr0 = passStringToWasm0(antiga, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(nova, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.distribuidor_renomear_tag(this.__wbg_ptr, ptr0, len0, ptr1, len1);
     }
     /**
      * @param {number} id
      * @param {string} texto
      */
     definir_preco(id, texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len0 = WASM_VECTOR_LEN;
         wasm.distribuidor_definir_preco(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -222,7 +233,7 @@ export class Distribuidor {
      * @param {string} texto
      */
     definir_verba(texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len0 = WASM_VECTOR_LEN;
         wasm.distribuidor_definir_verba(this.__wbg_ptr, ptr0, len0);
     }
@@ -234,6 +245,42 @@ export class Distribuidor {
      */
     alternar_trava(id) {
         wasm.distribuidor_alternar_trava(this.__wbg_ptr, id);
+    }
+    /**
+     * Define a imagem do produto (`icone:nome` ou `data:image/…`); texto vazio tira a imagem.
+     * Devolve `false` se a imagem não for aceita.
+     * @param {number} id
+     * @param {string} imagem
+     * @returns {boolean}
+     */
+    definir_imagem(id, imagem) {
+        const ptr0 = passStringToWasm0(imagem, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.distribuidor_definir_imagem(this.__wbg_ptr, id, ptr0, len0);
+        return ret !== 0;
+    }
+    /**
+     * Ids dos produtos na ordem pedida ("manual", "nome", "preco", "prioridade" ou "valor").
+     * @param {string} ordem
+     * @returns {string}
+     */
+    ordem_produtos(ordem) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(ordem, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.distribuidor_ordem_produtos(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export_2(deferred2_0, deferred2_1, 1);
+        }
     }
     /**
      * @returns {number}
@@ -248,6 +295,18 @@ export class Distribuidor {
     total_projetos() {
         const ret = wasm.distribuidor_total_projetos(this.__wbg_ptr);
         return ret >>> 0;
+    }
+    /**
+     * Escolhe a cor de uma tag; uma cor desconhecida (ou vazia) volta para a automática.
+     * @param {string} tag
+     * @param {string} cor
+     */
+    definir_cor_tag(tag, cor) {
+        const ptr0 = passStringToWasm0(tag, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(cor, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.distribuidor_definir_cor_tag(this.__wbg_ptr, ptr0, len0, ptr1, len1);
     }
     /**
      * Põe o produto dentro de um projeto (`projeto` = 0 o deixa avulso). Um mínimo travado do
@@ -293,7 +352,7 @@ export class Distribuidor {
      * @param {string} nome
      */
     definir_nome_projeto(id, nome) {
-        const ptr0 = passStringToWasm0(nome, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+        const ptr0 = passStringToWasm0(nome, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len0 = WASM_VECTOR_LEN;
         wasm.distribuidor_definir_nome_projeto(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -322,6 +381,57 @@ export class Distribuidor {
         return this;
     }
     /**
+     * Todas as tags em uso, em ordem alfabética, com quantos produtos têm cada uma (JSON).
+     * @returns {string}
+     */
+    tags() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.distribuidor_tags(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Nomes das cores possíveis para as tags (JSON).
+     * @returns {string}
+     */
+    cores() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.distribuidor_cores(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Move o produto para antes (ou depois) do produto `alvo` e o põe no `projeto` dado
+     * (0 = avulso). Com `alvo` = 0, vai para o fim. É assim que a ordem manual muda.
+     * @param {number} id
+     * @param {number} alvo
+     * @param {boolean} depois
+     * @param {number} projeto
+     */
+    mover(id, alvo, depois, projeto) {
+        wasm.distribuidor_mover(this.__wbg_ptr, id, alvo, depois, projeto);
+    }
+    /**
      * Pesos de cada prioridade, da maior para a menor (JSON `[{prioridade, peso}]`).
      * @returns {string}
      */
@@ -338,7 +448,7 @@ export class Distribuidor {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
     }
     limpar() {
@@ -361,7 +471,7 @@ export class Distribuidor {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -379,14 +489,14 @@ export class Distribuidor {
         wasm.distribuidor_remover(this.__wbg_ptr, id);
     }
     /**
-     * Abre a lista salva (localStorage ou arquivo exportado).
+     * Abre a lista salva no navegador (CSV; listas antigas em JSON também são lidas).
      * @param {string} texto
      * @returns {Distribuidor}
      */
     static carregar(texto) {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
             const len0 = WASM_VECTOR_LEN;
             wasm.distribuidor_carregar(retptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -401,7 +511,8 @@ export class Distribuidor {
         }
     }
     /**
-     * JSON com tudo, para salvar no navegador ou baixar como arquivo `.json`.
+     * A lista inteira em CSV (separado por `;`, valores em reais): é o que fica salvo no
+     * navegador e o que se baixa como `.csv`.
      * @returns {string}
      */
     exportar() {
@@ -417,12 +528,11 @@ export class Distribuidor {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
-     * Lê um arquivo escolhido pela pessoa (JSON ou CSV, detectado sozinho) e devolve a lista
-     * nova. Se o arquivo não traz a verba (planilha feita à mão), mantém a verba atual.
+     * Lê uma planilha CSV escolhida pela pessoa e devolve a lista nova. Se o arquivo não traz a verba (planilha feita à mão), mantém a verba atual.
      * Valida tudo e devolve uma mensagem em português dizendo o que está errado.
      * @param {string} texto
      * @returns {Distribuidor}
@@ -430,7 +540,7 @@ export class Distribuidor {
     importar(texto) {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
             const len0 = WASM_VECTOR_LEN;
             wasm.distribuidor_importar(retptr, this.__wbg_ptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -461,7 +571,7 @@ export class Distribuidor {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -481,7 +591,7 @@ export class Distribuidor {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -493,23 +603,27 @@ export class Distribuidor {
         return ret >>> 0;
     }
     /**
-     * Tudo o que o painel de resultado mostra, com os textos prontos (JSON).
+     * Tudo o que o painel de resultado mostra, com os textos prontos (JSON), com os itens de
+     * cada grupo na ordem pedida (veja `ordem_produtos`).
+     * @param {string} ordem
      * @returns {string}
      */
-    resultado() {
-        let deferred1_0;
-        let deferred1_1;
+    resultado(ordem) {
+        let deferred2_0;
+        let deferred2_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.distribuidor_resultado(retptr, this.__wbg_ptr);
+            const ptr0 = passStringToWasm0(ordem, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.distribuidor_resultado(retptr, this.__wbg_ptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred1_0 = r0;
-            deferred1_1 = r1;
+            deferred2_0 = r0;
+            deferred2_1 = r1;
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_2(deferred2_0, deferred2_1, 1);
         }
     }
 }

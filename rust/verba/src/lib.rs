@@ -2,12 +2,22 @@
 //!
 //! Toda a regra mora aqui: a lista de produtos, a leitura e a formatação de valores em reais,
 //! o algoritmo de distribuição, as travas e o resumo que a tela mostra (já com os textos
-//! prontos). O JavaScript da página só desenha a tela e guarda o JSON no localStorage.
+//! prontos). O JavaScript da página só desenha a tela e guarda a lista, em CSV, no localStorage.
+//! O CSV é o único formato: o mesmo texto serve para salvar, exportar e importar.
 //!
 //! **Projetos** são contêineres que juntam vários produtos. Na divisão, cada projeto entra como
 //! um item só (preço = soma dos produtos dele, com a prioridade do projeto); o valor que ele
 //! recebe é depois repartido entre os seus produtos pelo mesmo algoritmo, conforme a
 //! prioridade de cada produto.
+//!
+//! **Tags** são etiquetas livres nos produtos ("casa", "lazer"…), cada uma com uma cor. Não
+//! mudam a divisão: servem para filtrar e agrupar a lista e para ver quanto cada assunto recebe.
+//!
+//! Cada produto pode ter uma **imagem** ilustrativa: um dos ícones da ferramenta
+//! (`icone:casa`) ou uma imagem enviada pela pessoa, já reduzida, como `data:` URL.
+//!
+//! A **ordem** dos produtos na lista é a ordem manual (dá para arrastar); a tela também pode
+//! ordenar por nome, preço, prioridade ou valor recebido.
 
 pub mod arquivo;
 pub mod distribuir;
@@ -44,6 +54,42 @@ pub struct Produto {
     /// Id do projeto a que o produto pertence, ou `null` para produto avulso.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub projeto: Option<u32>,
+    /// Etiquetas livres, sem repetição.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// Imagem ilustrativa: `icone:<nome>` ou `data:image/…;base64,…`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imagem: Option<String>,
+}
+
+/// Cor escolhida para uma tag (as demais usam uma cor automática, sempre a mesma para o nome).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct CorTag {
+    pub tag: String,
+    pub cor: String,
+}
+
+/// Cores possíveis para as tags (a tela traduz cada nome numa cor, nos temas claro e escuro).
+pub const CORES: [&str; 10] = ["vermelho", "laranja", "amarelo", "verde", "turquesa", "azul", "roxo", "rosa", "marrom", "cinza"];
+
+/// Cor automática de uma tag: sempre a mesma para o mesmo nome.
+pub fn cor_padrao(tag: &str) -> &'static str {
+    let h = arquivo::chave(tag).bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619));
+    CORES[h as usize % CORES.len()]
+}
+
+/// Aceita só ícone da ferramenta ou imagem PNG/JPEG/WebP em base64, de até ~150 KB.
+pub fn imagem_valida(texto: &str) -> Option<String> {
+    let t = texto.trim();
+    if let Some(nome) = t.strip_prefix("icone:") {
+        let ok = !nome.is_empty() && nome.len() <= 40 && nome.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        return ok.then(|| t.to_string());
+    }
+    let dados = ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"].iter().find_map(|p| t.strip_prefix(p))?;
+    let ok = !dados.is_empty()
+        && dados.len() <= 200_000
+        && dados.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=');
+    ok.then(|| t.to_string())
 }
 
 /// Contêiner que junta vários produtos num só projeto. Entra na divisão como um item só, com a
@@ -75,12 +121,14 @@ pub struct Dados {
     pub projetos: Vec<Projeto>,
     #[serde(default)]
     pub produtos: Vec<Produto>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cores_tags: Vec<CorTag>,
 }
 
 impl Dados {
     /// Corrige valores fora da faixa e refaz os ids (1, 2, 3…). Produtos que apontam para um
     /// projeto que não existe viram avulsos.
-    fn arrumar(mut self) -> Dados {
+    pub(crate) fn arrumar(mut self) -> Dados {
         self.formato = arquivo::MARCA.into();
         self.versao = VERSAO_FORMATO;
         self.verba = self.verba.clamp(0, formato::LIMITE);
@@ -97,33 +145,62 @@ impl Dados {
             p.preco = p.preco.clamp(0, formato::LIMITE);
             p.prioridade = p.prioridade.min(PRIORIDADE_MAX);
             p.travado = p.travado.filter(|t| *t >= 0).map(|t| t.min(formato::LIMITE));
+            p.tags = arquivo::ler_tags(&p.tags.join(","));
+            p.imagem = p.imagem.as_deref().and_then(imagem_valida);
         }
+        // cores: só de tags em uso, só cores conhecidas, uma por tag
+        let em_uso: Vec<String> = self.produtos.iter().flat_map(|p| p.tags.iter().map(|t| arquivo::chave(t))).collect();
+        let mut cores: Vec<CorTag> = Vec::new();
+        for c in std::mem::take(&mut self.cores_tags) {
+            let k = arquivo::chave(&c.tag);
+            if CORES.contains(&c.cor.as_str()) && em_uso.contains(&k) && !cores.iter().any(|x| arquivo::chave(&x.tag) == k) {
+                cores.push(c);
+            }
+        }
+        self.cores_tags = cores;
         self
     }
 }
 
 fn exemplo_dados() -> Dados {
-    let p = |nome: &str, preco: i64, prioridade: u8| Produto { id: 0, nome: nome.into(), preco, prioridade, travado: None, projeto: None };
-    let r = |nome: &str, preco: i64, prioridade: u8| Produto { projeto: Some(1), ..p(nome, preco, prioridade) };
+    let p = |nome: &str, preco: i64, prioridade: u8, tags: &str| Produto {
+        id: 0,
+        nome: nome.into(),
+        preco,
+        prioridade,
+        travado: None,
+        projeto: None,
+        tags: arquivo::ler_tags(tags),
+        imagem: None,
+    };
+    let com = |icone: &str, p: Produto| Produto { imagem: Some(format!("icone:{icone}")), ..p };
+    let r = |nome: &str, preco: i64, prioridade: u8, tags: &str| Produto { projeto: Some(1), ..p(nome, preco, prioridade, tags) };
     Dados {
         formato: String::new(),
         versao: VERSAO_FORMATO,
         verba: 250000,
         produtos: vec![
-            p("Aluguel", 120000, 5),
-            p("Conta de luz", 18000, 5),
-            p("Mercado do mês", 65000, 4),
-            p("Farmácia", 9000, 4),
-            p("Internet", 11000, 3),
-            p("Tênis de corrida", 42000, 2),
-            p("Fone de ouvido", 25000, 2),
-            p("Assinatura de streaming", 5590, 1),
-            p("Viagem de fim de ano", 180000, 0),
-            r("Piso do banheiro", 32000, 4),
-            r("Mão de obra", 45000, 5),
-            r("Louças e metais", 18000, 2),
+            com("casa", p("Aluguel", 120000, 5, "casa, contas fixas")),
+            com("lampada", p("Conta de luz", 18000, 5, "casa, contas fixas")),
+            com("carrinho", p("Mercado do mês", 65000, 4, "casa")),
+            com("remedio", p("Farmácia", 9000, 4, "saúde")),
+            com("wifi", p("Internet", 11000, 3, "casa, contas fixas")),
+            com("tenis", p("Tênis de corrida", 42000, 2, "saúde, pessoal")),
+            com("fone", p("Fone de ouvido", 25000, 2, "pessoal")),
+            com("tv", p("Assinatura de streaming", 5590, 1, "lazer, contas fixas")),
+            com("aviao", p("Viagem de fim de ano", 180000, 0, "lazer")),
+            com("piso", r("Piso do banheiro", 32000, 4, "casa")),
+            com("ferramentas", r("Mão de obra", 45000, 5, "casa")),
+            com("torneira", r("Louças e metais", 18000, 2, "casa")),
         ],
         projetos: vec![Projeto { id: 1, nome: "Reforma do banheiro".into(), prioridade: 3, travado: None }],
+        cores_tags: vec![
+            CorTag { tag: "casa".into(), cor: "azul".into() },
+            CorTag { tag: "contas fixas".into(), cor: "cinza".into() },
+            CorTag { tag: "saúde".into(), cor: "verde".into() },
+            CorTag { tag: "lazer".into(), cor: "laranja".into() },
+            CorTag { tag: "pessoal".into(), cor: "roxo".into() },
+        ],
     }
     .arrumar()
 }
@@ -139,6 +216,19 @@ struct ProdutoCampo<'a> {
     travado: bool,
     /// Id do projeto, ou `null` para produto avulso.
     projeto: Option<u32>,
+    tags: &'a [String],
+    /// Tags como aparecem no campo ("casa, lazer").
+    tags_campo: String,
+    imagem: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+struct TagCampo {
+    tag: String,
+    produtos: usize,
+    cor: String,
+    /// A cor foi escolhida pela pessoa (senão é a automática).
+    escolhida: bool,
 }
 
 #[derive(Serialize)]
@@ -182,6 +272,28 @@ struct ItemVista {
     /// Produtos de dentro de um projeto (vazio para produto avulso).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     itens: Vec<ItemVista>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tags: Vec<String>,
+    /// Na visão por tag: o projeto de onde o produto vem.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    grupo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    imagem: Option<String>,
+    /// Para ordenar: posição na lista (ordem manual) e preço em centavos.
+    #[serde(skip)]
+    posicao: usize,
+    #[serde(skip)]
+    preco_c: i64,
+}
+
+/// Um grupo da visão por tag.
+#[derive(Serialize)]
+struct GrupoTag {
+    /// `null` para os produtos sem tag.
+    tag: Option<String>,
+    soma: String,
+    fracao: f64,
+    itens: Vec<ItemVista>,
 }
 
 #[derive(Serialize)]
@@ -206,6 +318,8 @@ struct Resultado {
     barra_rotulo: String,
     aviso: Option<String>,
     faixas: Vec<Faixa>,
+    /// A mesma distribuição agrupada por tag (um produto com duas tags aparece nas duas).
+    por_tag: Vec<GrupoTag>,
 }
 
 /// A lista de produtos e a verba de uma pessoa.
@@ -227,24 +341,19 @@ impl Distribuidor {
         Distribuidor { dados: exemplo_dados() }
     }
 
-    /// Abre a lista salva (localStorage ou arquivo exportado).
+    /// Abre a lista salva no navegador (CSV; listas antigas em JSON também são lidas).
     pub fn carregar(texto: &str) -> Result<Distribuidor, JsError> {
-        let dados: Dados = serde_json::from_str(texto).map_err(|e| JsError::new(&format!("Arquivo inválido: {e}")))?;
+        let dados = arquivo::ler(texto).map_err(|e| JsError::new(&e))?;
         Ok(Distribuidor { dados: dados.arrumar() })
     }
 
-    /// JSON com tudo, para salvar no navegador ou baixar como arquivo `.json`.
+    /// A lista inteira em CSV (separado por `;`, valores em reais): é o que fica salvo no
+    /// navegador e o que se baixa como `.csv`.
     pub fn exportar(&self) -> String {
-        arquivo::para_json(&self.dados)
-    }
-
-    /// Planilha CSV (separada por `;`, valores em reais) para baixar como `.csv`.
-    pub fn exportar_csv(&self) -> String {
         arquivo::para_csv(&self.dados)
     }
 
-    /// Lê um arquivo escolhido pela pessoa (JSON ou CSV, detectado sozinho) e devolve a lista
-    /// nova. Se o arquivo não traz a verba (planilha feita à mão), mantém a verba atual.
+    /// Lê uma planilha CSV escolhida pela pessoa e devolve a lista nova. Se o arquivo não traz a verba (planilha feita à mão), mantém a verba atual.
     /// Valida tudo e devolve uma mensagem em português dizendo o que está errado.
     pub fn importar(&self, texto: &str) -> Result<Distribuidor, JsError> {
         self.importar_texto(texto).map_err(|e| JsError::new(&e))
@@ -304,6 +413,9 @@ impl Distribuidor {
                     prioridade: p.prioridade,
                     travado: p.travado.is_some(),
                     projeto: p.projeto,
+                    tags: &p.tags,
+                    tags_campo: p.tags.join(", "),
+                    imagem: p.imagem.as_deref(),
                 })
                 .collect::<Vec<_>>(),
         )
@@ -344,6 +456,108 @@ impl Distribuidor {
             .find(|p| p.id == id && p.preco > 0)
             .map(|p| formato::campo(p.preco))
             .unwrap_or_default()
+    }
+
+    /// Tags separadas por vírgula ("casa, lazer").
+    pub fn definir_tags(&mut self, id: u32, texto: &str) {
+        if let Some(p) = self.produto(id) {
+            p.tags = arquivo::ler_tags(texto);
+        }
+    }
+
+    /// Todas as tags em uso, em ordem alfabética, com quantos produtos têm cada uma (JSON).
+    pub fn tags(&self) -> String {
+        json(
+            &self
+                .contar_tags()
+                .into_iter()
+                .map(|(tag, produtos)| {
+                    let escolhida = self.cor_escolhida(&tag);
+                    TagCampo { cor: escolhida.clone().unwrap_or_else(|| cor_padrao(&tag).to_string()), escolhida: escolhida.is_some(), tag, produtos }
+                })
+                .collect::<Vec<_>>(),
+        )
+    }
+
+    /// Nomes das cores possíveis para as tags (JSON).
+    pub fn cores(&self) -> String {
+        json(&CORES)
+    }
+
+    /// Escolhe a cor de uma tag; uma cor desconhecida (ou vazia) volta para a automática.
+    pub fn definir_cor_tag(&mut self, tag: &str, cor: &str) {
+        let k = arquivo::chave(tag);
+        self.dados.cores_tags.retain(|c| arquivo::chave(&c.tag) != k);
+        if CORES.contains(&cor) {
+            self.dados.cores_tags.push(CorTag { tag: tag.trim().to_string(), cor: cor.to_string() });
+        }
+    }
+
+    /// Troca o nome de uma tag em todos os produtos. Se o novo nome já existe, as duas viram uma.
+    pub fn renomear_tag(&mut self, antiga: &str, nova: &str) {
+        let nova = arquivo::ler_tags(nova).into_iter().next();
+        let Some(nova) = nova else { return };
+        let k = arquivo::chave(antiga);
+        for p in &mut self.dados.produtos {
+            if p.tags.iter().any(|t| arquivo::chave(t) == k) {
+                let tags: Vec<String> = p.tags.iter().map(|t| if arquivo::chave(t) == k { nova.clone() } else { t.clone() }).collect();
+                p.tags = arquivo::ler_tags(&tags.join(","));
+            }
+        }
+        let kn = arquivo::chave(&nova);
+        let cor_antiga = self.dados.cores_tags.iter().find(|c| arquivo::chave(&c.tag) == k).map(|c| c.cor.clone());
+        self.dados.cores_tags.retain(|c| arquivo::chave(&c.tag) != k);
+        if let Some(cor) = cor_antiga {
+            if !self.dados.cores_tags.iter().any(|c| arquivo::chave(&c.tag) == kn) {
+                self.dados.cores_tags.push(CorTag { tag: nova, cor });
+            }
+        }
+    }
+
+    /// Tira a tag de todos os produtos.
+    pub fn apagar_tag(&mut self, tag: &str) {
+        let k = arquivo::chave(tag);
+        for p in &mut self.dados.produtos {
+            p.tags.retain(|t| arquivo::chave(t) != k);
+        }
+        self.dados.cores_tags.retain(|c| arquivo::chave(&c.tag) != k);
+    }
+
+    /// Define a imagem do produto (`icone:nome` ou `data:image/…`); texto vazio tira a imagem.
+    /// Devolve `false` se a imagem não for aceita.
+    pub fn definir_imagem(&mut self, id: u32, imagem: &str) -> bool {
+        let nova = if imagem.trim().is_empty() { Some(None) } else { imagem_valida(imagem).map(Some) };
+        match (nova, self.produto(id)) {
+            (Some(v), Some(p)) => {
+                p.imagem = v;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Move o produto para antes (ou depois) do produto `alvo` e o põe no `projeto` dado
+    /// (0 = avulso). Com `alvo` = 0, vai para o fim. É assim que a ordem manual muda.
+    pub fn mover(&mut self, id: u32, alvo: u32, depois: bool, projeto: u32) {
+        let Some(de) = self.dados.produtos.iter().position(|p| p.id == id) else { return };
+        let projeto = Some(projeto).filter(|j| self.dados.projetos.iter().any(|x| x.id == *j));
+        let mut p = self.dados.produtos.remove(de);
+        p.projeto = projeto;
+        let para = match self.dados.produtos.iter().position(|q| q.id == alvo) {
+            Some(k) if depois => k + 1,
+            Some(k) => k,
+            None => self.dados.produtos.len(),
+        };
+        self.dados.produtos.insert(para, p);
+    }
+
+    /// Ids dos produtos na ordem pedida ("manual", "nome", "preco", "prioridade" ou "valor").
+    pub fn ordem_produtos(&self, ordem: &str) -> String {
+        let valores = self.calcular().produtos;
+        let mut ps: Vec<(usize, &Produto)> = self.dados.produtos.iter().enumerate().collect();
+        let valor = |id: u32| valores.iter().find(|(i, _)| *i == id).map(|(_, v)| *v).unwrap_or(0);
+        ps.sort_by(|(ia, a), (ib, b)| comparar(ordem, (&a.nome, a.preco, a.prioridade, valor(a.id), *ia), (&b.nome, b.preco, b.prioridade, valor(b.id), *ib)));
+        json(&ps.iter().map(|(_, p)| p.id).collect::<Vec<_>>())
     }
 
     pub fn definir_prioridade(&mut self, id: u32, prioridade: u8) {
@@ -454,9 +668,17 @@ impl Distribuidor {
 
     // ---------- Resultado ----------
 
-    /// Tudo o que o painel de resultado mostra, com os textos prontos (JSON).
-    pub fn resultado(&self) -> String {
-        json(&self.montar_resultado())
+    /// Tudo o que o painel de resultado mostra, com os textos prontos (JSON), com os itens de
+    /// cada grupo na ordem pedida (veja `ordem_produtos`).
+    pub fn resultado(&self, ordem: &str) -> String {
+        let mut r = self.montar_resultado();
+        for f in &mut r.faixas {
+            ordenar(&mut f.itens, ordem);
+        }
+        for g in &mut r.por_tag {
+            ordenar(&mut g.itens, ordem);
+        }
+        json(&r)
     }
 }
 
@@ -493,6 +715,24 @@ impl Distribuidor {
             dados.verba = self.dados.verba;
         }
         Ok(Distribuidor { dados: dados.arrumar() })
+    }
+
+    /// (tag, quantos produtos) em ordem alfabética; a grafia é a do primeiro produto que a usa.
+    fn contar_tags(&self) -> Vec<(String, usize)> {
+        let mut tags: Vec<(String, usize)> = Vec::new();
+        for t in self.dados.produtos.iter().flat_map(|p| &p.tags) {
+            match tags.iter_mut().find(|(x, _)| arquivo::chave(x) == arquivo::chave(t)) {
+                Some((_, n)) => *n += 1,
+                None => tags.push((t.clone(), 1)),
+            }
+        }
+        tags.sort_by_key(|(t, _)| arquivo::chave(t));
+        tags
+    }
+
+    fn cor_escolhida(&self, tag: &str) -> Option<String> {
+        let k = arquivo::chave(tag);
+        self.dados.cores_tags.iter().find(|c| arquivo::chave(&c.tag) == k).map(|c| c.cor.clone())
     }
 
     fn produto(&mut self, id: u32) -> Option<&mut Produto> {
@@ -569,6 +809,7 @@ impl Distribuidor {
         let validos = self.validos();
         let c = self.calcular();
         let valor_de = |id: u32| c.produtos.iter().find(|(i, _)| *i == id).map(|(_, v)| *v).unwrap_or(0);
+        let posicao = |id: u32| self.dados.produtos.iter().position(|p| p.id == id).unwrap_or(usize::MAX);
 
         let necessario: i64 = validos.iter().map(|p| p.preco).sum();
         let distribuido: i64 = c.produtos.iter().map(|(_, v)| v).sum();
@@ -586,8 +827,13 @@ impl Distribuidor {
         });
 
         let vista_produto = |p: &Produto| {
-            vista(p.id, false, p.prioridade, &p.nome, p.preco, valor_de(p.id), p.travado.map(|m| m.clamp(0, p.preco)), p.travado.is_some(), Vec::new())
+            let mut v = vista(p.id, false, p.prioridade, &p.nome, p.preco, valor_de(p.id), p.travado.map(|m| m.clamp(0, p.preco)), p.travado.is_some(), Vec::new());
+            v.tags = p.tags.clone();
+            v.imagem = p.imagem.clone();
+            v.posicao = posicao(p.id);
+            v
         };
+        let por_tag = self.agrupar_por_tag(&validos, &vista_produto);
 
         let (avulsos, projetos) = self.grupos();
         // (prioridade, preço, item) de cada entrada do primeiro nível
@@ -596,11 +842,11 @@ impl Distribuidor {
             let preco: i64 = ps.iter().map(|p| p.preco).sum();
             let valor = c.projetos.iter().find(|(i, _)| *i == j.id).map(|(_, v)| *v).unwrap_or(0);
             let piso = c.pisos_projetos.iter().find(|(i, _)| *i == j.id).map(|(_, v)| *v).filter(|v| *v > 0);
-            let mut dentro: Vec<&Produto> = ps.clone();
-            dentro.sort_by(|a, b| b.prioridade.cmp(&a.prioridade).then(b.preco.cmp(&a.preco)));
-            let itens = dentro.into_iter().map(vista_produto).collect();
+            let itens = ps.iter().map(|p| vista_produto(p)).collect();
             let nome = if j.nome.trim().is_empty() { "Projeto sem nome" } else { &j.nome };
-            entradas.push((j.prioridade, preco, vista(j.id, true, j.prioridade, nome, preco, valor, piso, j.travado.is_some(), itens)));
+            let mut v = vista(j.id, true, j.prioridade, nome, preco, valor, piso, j.travado.is_some(), itens);
+            v.posicao = ps.iter().map(|p| posicao(p.id)).min().unwrap_or(usize::MAX);
+            entradas.push((j.prioridade, preco, v));
         }
 
         let mut faixas = Vec::new();
@@ -616,7 +862,6 @@ impl Distribuidor {
             if daqui.is_empty() {
                 continue;
             }
-            daqui.sort_by(|a, b| b.0.cmp(&a.0));
             let t_nec: i64 = daqui.iter().map(|(p, _)| p).sum();
             let t_aloc: i64 = daqui.iter().map(|(_, v)| v.centavos).sum();
             faixas.push(Faixa {
@@ -639,7 +884,71 @@ impl Distribuidor {
             barra_rotulo: format!("{:.0}% do necessário coberto, {:.0}% por mínimos travados", pl + pa, pl),
             aviso,
             faixas,
+            por_tag,
         }
+    }
+}
+
+impl Distribuidor {
+    /// Visão por tag: um grupo por tag em ordem alfabética, e "sem tag" no fim.
+    fn agrupar_por_tag(&self, validos: &[&Produto], vista_produto: &dyn Fn(&Produto) -> ItemVista) -> Vec<GrupoTag> {
+        let nome_projeto = |p: &Produto| {
+            p.projeto
+                .and_then(|id| self.dados.projetos.iter().find(|j| j.id == id))
+                .map(|j| if j.nome.trim().is_empty() { "Projeto sem nome".to_string() } else { j.nome.clone() })
+        };
+        let grupo = |tag: Option<String>, ps: Vec<&Produto>| {
+            let itens: Vec<ItemVista> = ps
+                .iter()
+                .map(|p| {
+                    let mut v = vista_produto(p);
+                    v.grupo = nome_projeto(p);
+                    v
+                })
+                .collect();
+            let nec: i64 = ps.iter().map(|p| p.preco).sum();
+            let aloc: i64 = itens.iter().map(|v| v.centavos).sum();
+            GrupoTag {
+                tag,
+                soma: format!("{} de {}", formato::moeda(aloc), formato::moeda(nec)),
+                fracao: if nec > 0 { (aloc as f64 / nec as f64).clamp(0.0, 1.0) } else { 0.0 },
+                itens,
+            }
+        };
+        let mut grupos: Vec<GrupoTag> = self
+            .contar_tags()
+            .into_iter()
+            .filter_map(|(tag, _)| {
+                let k = arquivo::chave(&tag);
+                let ps: Vec<&Produto> = validos.iter().copied().filter(|p| p.tags.iter().any(|t| arquivo::chave(t) == k)).collect();
+                (!ps.is_empty()).then(|| grupo(Some(tag), ps))
+            })
+            .collect();
+        let sem: Vec<&Produto> = validos.iter().copied().filter(|p| p.tags.is_empty()).collect();
+        if !sem.is_empty() {
+            grupos.push(grupo(None, sem));
+        }
+        grupos
+    }
+}
+
+/// Compara dois itens por (nome, preço, prioridade, valor recebido, posição manual).
+fn comparar(ordem: &str, a: (&str, i64, u8, i64, usize), b: (&str, i64, u8, i64, usize)) -> std::cmp::Ordering {
+    let manual = a.4.cmp(&b.4);
+    match ordem {
+        "nome" => arquivo::chave(a.0).cmp(&arquivo::chave(b.0)).then(manual),
+        "preco" => b.1.cmp(&a.1).then(manual),
+        "prioridade" => b.2.cmp(&a.2).then(manual),
+        "valor" => b.3.cmp(&a.3).then(manual),
+        _ => manual,
+    }
+}
+
+/// Ordena itens do resultado (e os produtos de dentro de cada projeto).
+fn ordenar(itens: &mut [ItemVista], ordem: &str) {
+    itens.sort_by(|a, b| comparar(ordem, (&a.nome, a.preco_c, a.prioridade, a.centavos, a.posicao), (&b.nome, b.preco_c, b.prioridade, b.centavos, b.posicao)));
+    for i in itens.iter_mut() {
+        ordenar(&mut i.itens, ordem);
     }
 }
 
@@ -675,6 +984,11 @@ fn vista(id: u32, projeto: bool, prioridade: u8, nome: &str, preco: i64, a: i64,
         etiqueta,
         travado,
         itens,
+        tags: Vec::new(),
+        grupo: None,
+        imagem: None,
+        posicao: 0,
+        preco_c: preco,
     }
 }
 
@@ -737,6 +1051,64 @@ mod testes {
         d.alternar_trava(1);
         assert_eq!(d.resumo(), "12 produtos (1 com mínimo travado), 1 projeto, verba de R$\u{202f}2.500,00");
         assert_eq!(Distribuidor::new().resumo(), "nenhum produto, verba de R$\u{202f}0,00");
+    }
+
+    #[test]
+    fn tags_e_visao_por_tag() {
+        let mut d = Distribuidor::exemplo();
+        d.definir_tags(6, "Saúde,  pessoal , saude");
+        assert_eq!(d.dados.produtos[5].tags, ["Saúde", "pessoal"]);
+        let tags: Vec<serde_json::Value> = serde_json::from_str(&d.tags()).unwrap();
+        let nomes: Vec<&str> = tags.iter().map(|t| t["tag"].as_str().unwrap()).collect();
+        assert_eq!(nomes, ["casa", "contas fixas", "lazer", "pessoal", "saúde"]);
+        let r = d.montar_resultado();
+        let casa = r.por_tag.iter().find(|g| g.tag.as_deref() == Some("casa")).unwrap();
+        assert_eq!(casa.itens.len(), 7);
+        assert!(casa.itens.iter().any(|i| i.grupo.as_deref() == Some("Reforma do banheiro")));
+        // sem tag fica no fim
+        d.definir_tags(9, "");
+        let r = d.montar_resultado();
+        assert!(r.por_tag.last().unwrap().tag.is_none());
+    }
+
+    #[test]
+    fn cores_imagens_e_ordem() {
+        let mut d = Distribuidor::exemplo();
+        // cor escolhida, cor automática estável
+        d.definir_cor_tag("Casa", "verde");
+        let tags: Vec<serde_json::Value> = serde_json::from_str(&d.tags()).unwrap();
+        assert_eq!(tags[0]["cor"], "verde");
+        assert_eq!(cor_padrao("Mercado"), cor_padrao("mercado"));
+        d.definir_cor_tag("casa", "nao-existe");
+        assert!(d.cor_escolhida("casa").is_none());
+        // renomear junta tags e leva a cor
+        d.definir_cor_tag("lazer", "rosa");
+        d.renomear_tag("lazer", "Diversão");
+        assert_eq!(d.dados.produtos[8].tags, ["Diversão"]);
+        assert_eq!(d.cor_escolhida("diversao").as_deref(), Some("rosa"));
+        d.apagar_tag("Diversão");
+        assert!(d.dados.produtos[8].tags.is_empty());
+        // imagens
+        assert!(d.definir_imagem(1, "icone:casa"));
+        assert!(d.definir_imagem(1, "data:image/png;base64,iVBORw0KGgo="));
+        assert!(!d.definir_imagem(1, "data:image/svg+xml;base64,PHN2Zz4="));
+        assert!(!d.definir_imagem(1, "javascript:alert(1)"));
+        assert!(!d.definir_imagem(1, "icone:../x"));
+        assert!(d.definir_imagem(1, ""));
+        assert_eq!(d.dados.produtos[0].imagem, None);
+        // mover: Viagem (9) para antes do Aluguel (1), e para dentro do projeto
+        d.mover(9, 1, false, 0);
+        assert_eq!(d.dados.produtos[0].id, 9);
+        d.mover(9, 0, false, 1);
+        assert_eq!(d.dados.produtos.last().unwrap().projeto, Some(1));
+        // ordens
+        let ids = |o: &str| serde_json::from_str::<Vec<u32>>(&d.ordem_produtos(o)).unwrap();
+        assert_eq!(ids("preco")[0], 9);
+        assert_eq!(ids("manual")[0], 1);
+        assert_eq!(*ids("manual").last().unwrap(), 9);
+        let r: serde_json::Value = serde_json::from_str(&d.resultado("nome")).unwrap();
+        let p5: Vec<&str> = r["faixas"][0]["itens"].as_array().unwrap().iter().map(|i| i["nome"].as_str().unwrap()).collect();
+        assert_eq!(p5, ["Aluguel", "Conta de luz"]);
     }
 
     #[test]
