@@ -1,0 +1,26 @@
+[package]
+name = "caminho"
+version = "0.1.0"
+edition = "2021"
+description = "Polypus: Caminho das finanças — investir primeiro, depois os gastos correntes, depois os opcionais (núcleo em Rust/WebAssembly)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# O Caminho lê o que as outras ferramentas salvaram e calcula com o mesmo núcleo de cada uma.
+calendario = { path = "../calendario" }
+cosmeticos = { path = "../cosmeticos" }
+investimentos = { path = "../investimentos" }
+receitas = { path = "../receitas" }
+fora = { path = "../fora" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "=0.2.100"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

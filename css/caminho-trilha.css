@@ -1,0 +1,93 @@
+/* Polypus · Caminho das finanças — a barra da trilha dentro das ferramentas.
+   Cores da cascata iguais às do Caminho (paleta categórica, na ordem). */
+:root { --ct-inv: #257de0; --ct-cor: #f47230; --ct-hit: #f2a600; --ct-alerta: #B26A00; --ct-verde: #1d6b35; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ct-inv: #338ced; --ct-cor: #e76624; --ct-hit: #d28e05; --ct-alerta: #F0B24A; --ct-verde: #6fcf8d; }
+}
+:root[data-theme="dark"] { --ct-inv: #338ced; --ct-cor: #e76624; --ct-hit: #d28e05; --ct-alerta: #F0B24A; --ct-verde: #6fcf8d; }
+
+.ct-barra { display: flex; flex-direction: column; gap: 14px; margin: 0 0 28px; padding: 14px 18px 16px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--red); }
+html.embutido .ct-barra { margin-top: 4px; }
+.ct-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.ct-onde { margin: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.ct-onde b { font-weight: 500; color: var(--ink); }
+.ct-pontos { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; flex: 1; min-width: 0; }
+.ct-ponto { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; padding: 0; }
+.ct-ponto.feito { background: var(--ink); color: var(--bg); }
+.ct-ponto.atual { background: var(--red); border-color: var(--red); color: var(--on-red); }
+.ct-ponto:hover:not(.atual) { border-color: var(--red); }
+.ct-ponto:focus-visible, .ct-barra button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.ct-controles { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.ct-mini { font: inherit; font-size: 13px; background: transparent; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 36px; padding: 0 8px; }
+.ct-mini:hover { color: var(--red); }
+.ct-sair { display: grid; place-items: center; width: 36px; height: 36px; background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 0; }
+.ct-sair svg { width: 18px; height: 18px; }
+.ct-sair:hover { color: var(--red); }
+
+.ct-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: 18px 28px; align-items: start; }
+.ct-texto { display: flex; flex-direction: column; gap: 8px; }
+.ct-texto h2 { margin: 0; font-size: 1.3rem; font-weight: 500; }
+.ct-texto h2 small { margin-left: 8px; font-size: 14px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ct-grupo { display: block; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--red); margin-bottom: 2px; }
+.ct-texto p { margin: 0; font-size: 14px; line-height: 1.55; max-width: 64ch; }
+.ct-alerta { padding: 8px 12px; border-left: 4px solid var(--ct-alerta); background: var(--bg); font-size: 13px !important; }
+.ct-alerta.grave { border-left-color: var(--red); }
+.ct-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.ct-check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--red); flex: none; }
+
+.ct-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+.ct-num { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 8px 12px; background: var(--bg); border-left: 4px solid var(--line); }
+.ct-num span { font-size: 12px; color: var(--muted); }
+.ct-num b { font-weight: 500; font-variant-numeric: tabular-nums; font-size: 1.05rem; white-space: nowrap; }
+.ct-num.inv { border-left-color: var(--ct-inv); }
+.ct-num.cor { border-left-color: var(--ct-cor); }
+.ct-num.hit { border-left-color: var(--ct-hit); }
+.ct-num.ent { border-left-color: var(--ink); }
+.ct-num.destaque { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.ct-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.ct-nav .btn { margin-left: auto; }
+.ct-fim { display: flex; flex-direction: column; gap: 12px; margin-top: 32px; padding: 16px 18px; border: 1px solid var(--line); border-left: 4px solid var(--red); background: var(--surface); }
+.ct-fim p { margin: 0; font-size: 14px; }
+.ct-fim b { font-weight: 500; }
+
+.ct-barra.mini { gap: 10px; padding-bottom: 12px; }
+.ct-barra.mini .ct-corpo { display: none; }
+
+@media (max-width: 760px) {
+  .ct-barra { padding: 12px 14px 14px; margin-bottom: 20px; }
+  .ct-corpo { grid-template-columns: minmax(0, 1fr); }
+  .ct-onde { flex-direction: row; gap: 8px; }
+  .ct-onde span { display: none; }
+  .ct-topo { gap: 8px 12px; }
+  .ct-texto h2 { font-size: 1.15rem; }
+  .ct-texto h2 small { display: block; margin: 2px 0 0; }
+  .ct-num { padding: 6px 8px 6px 10px; }
+  .ct-num b { font-size: 0.98rem; }
+  .ct-pontos { order: 3; flex-basis: 100%; justify-content: space-between; gap: 2px; }
+  .ct-ponto { width: 32px; height: 32px; }
+  .ct-nav { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+  .ct-nav .btn, .ct-nav .ct-leve { margin-left: 0; width: 100%; min-height: 44px; }
+  .ct-nav > span:empty { display: none; }
+}
+.ct-leve { font: inherit; font-size: 14px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 14px; min-height: 44px; cursor: pointer; }
+.ct-leve:hover { border-color: var(--ink); }
+.ct-ponto.opcional:not(.feito):not(.atual) { border-style: dashed; }
+
+/* Etapa pronta: selo, botão "Próximo" em destaque; vazia: "Pular para" discreto */
+.ct-texto h2 small.ct-pronto b { color: var(--ct-verde); font-weight: 500; }
+.ct-nav .ct-pular { margin-left: auto; color: var(--muted); }
+.ct-prox.pronto { animation: ct-pulso 1.6s ease-out 2; }
+@keyframes ct-pulso { 0% { box-shadow: 0 0 0 0 rgba(196, 30, 42, 0.55); } 100% { box-shadow: 0 0 0 12px rgba(196, 30, 42, 0); } }
+
+/* Aviso fixo quando a etapa acaba de ficar pronta */
+.ct-flutua { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  width: min(640px, calc(100vw - 24px)); padding: 12px 10px 12px 16px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--red);
+  box-shadow: 0 10px 30px rgba(22, 8, 9, 0.25); animation: ct-sobe 0.25s ease-out; }
+.ct-flutua p { margin: 0; flex: 1 1 220px; font-size: 14px; }
+.ct-flutua b { font-weight: 500; }
+@keyframes ct-sobe { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ct-prox.pronto, .ct-flutua { animation: none; } }
+
+/* Primeiro uso, seguindo a trilha: só a barra e a ferramenta (a introdução da página sai) */
+html.ct-foco .cabeca-pagina > p:not(.trilha) { display: none; }

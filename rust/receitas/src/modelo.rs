@@ -160,6 +160,9 @@ pub struct Alimento {
     pub gramas_por_unidade: Option<f64>,
     #[serde(default)]
     pub obs: String,
+    /// Cadastro rápido (só nome e preço por kg): a tabela nutricional ainda não foi preenchida.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sem_tabela: bool,
 }
 
 impl Alimento {
@@ -217,6 +220,26 @@ pub struct Dados {
     pub alimentos: Vec<Alimento>,
     #[serde(default)]
     pub receitas: Vec<Receita>,
+    /// Plano da semana (meal prep): quais receitas e quantas porções.
+    #[serde(default)]
+    pub plano: Plano,
+}
+
+/// Uma receita no plano da semana.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ItemPlano {
+    pub receita_id: u32,
+    /// Quantas porções você quer comer na semana.
+    pub porcoes: f64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Plano {
+    #[serde(default)]
+    pub itens: Vec<ItemPlano>,
+    /// O resto do mercado por semana (café, frutas, lanches…), em reais.
+    #[serde(default)]
+    pub outros: f64,
 }
 
 fn versao_padrao() -> u32 {

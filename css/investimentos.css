@@ -1,0 +1,159 @@
+/* Polypus · Divisor de investimentos — estilos só desta ferramenta (usa os tokens de css/polypus.css)
+   Layout: entrada à esquerda e a divisão à direita; empilha no celular.
+   Cores das classes: paleta categórica de 8 cores, sempre na mesma ordem (a cor acompanha a
+   posição da classe na lista), com tons próprios para o tema escuro. */
+:root {
+  --iv-c0: #257de0; --iv-c1: #f47230; --iv-c2: #00b894; --iv-c3: #f2a600;
+  --iv-c4: #ee7fac; --iv-c5: #008a17; --iv-c6: #6a4ce2; --iv-c7: #ec4647;
+  --iv-bom: #2E7D4F; --iv-alerta: #B26A00;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --iv-c0: #338ced; --iv-c1: #e76624; --iv-c2: #00a888; --iv-c3: #d28e05;
+    --iv-c4: #e24d8b; --iv-c5: #0aac23; --iv-c6: #9887ef; --iv-c7: #eb6263;
+    --iv-bom: #6FCB97; --iv-alerta: #F0B24A;
+  }
+}
+:root[data-theme="dark"] {
+  --iv-c0: #338ced; --iv-c1: #e76624; --iv-c2: #00a888; --iv-c3: #d28e05;
+  --iv-c4: #e24d8b; --iv-c5: #0aac23; --iv-c6: #9887ef; --iv-c7: #eb6263;
+  --iv-bom: #6FCB97; --iv-alerta: #F0B24A;
+}
+[data-cor="0"] { --iv-cor: var(--iv-c0); } [data-cor="1"] { --iv-cor: var(--iv-c1); }
+[data-cor="2"] { --iv-cor: var(--iv-c2); } [data-cor="3"] { --iv-cor: var(--iv-c3); }
+[data-cor="4"] { --iv-cor: var(--iv-c4); } [data-cor="5"] { --iv-cor: var(--iv-c5); }
+[data-cor="6"] { --iv-cor: var(--iv-c6); } [data-cor="7"] { --iv-cor: var(--iv-c7); }
+
+.iv-carregando, .iv-erro-geral { border: 1.5px dashed var(--line); padding: 28px 24px; color: var(--muted); }
+.iv-erro-geral { border-color: var(--red); color: var(--ink); }
+.iv-dica { margin: 0; font-size: 13px; color: var(--muted); }
+.iv-rotulo { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.iv-colunas { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 40px; align-items: start; }
+.iv-painel { display: flex; flex-direction: column; gap: 24px; min-width: 0; border-top: 2px solid var(--ink); padding-top: 20px; }
+.iv-painel h2 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
+.iv-resultado { position: sticky; top: 16px; }
+
+.iv-campo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.iv-entrada { display: flex; align-items: center; border: 2px solid var(--ink); background: var(--bg); min-width: 0; }
+.iv-entrada:focus-within { outline: 2px solid var(--red); outline-offset: 1px; }
+.iv-entrada span { padding: 0 10px; color: var(--muted); font-size: 14px; flex: none; }
+.iv-entrada input { flex: 1; min-width: 0; width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 0; background: transparent; color: var(--ink); border-radius: 0; font-variant-numeric: tabular-nums; outline: none; }
+.iv-entrada span + input { padding-left: 0; }
+.iv-entrada input + span { padding-left: 0; }
+.iv-grande input { font-size: 1.7rem; padding-block: 12px; }
+.iv-cal:empty { display: none; }
+.iv-cal .bt-leve { align-self: flex-start; }
+
+.iv-pct { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px; align-items: center; }
+.iv-pct input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--red); margin: 0; }
+.iv-pct-campo input { text-align: right; font-size: 1.2rem; }
+.iv-aporte-linha { margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.iv-ajuda { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+.iv-seg { display: flex; border: 2px solid var(--ink); }
+.iv-seg button { flex: 1; font: inherit; font-size: 14px; min-height: 44px; padding: 8px 10px; background: transparent; color: var(--ink); border: 0; cursor: pointer; }
+.iv-seg button + button { border-left: 2px solid var(--ink); }
+.iv-seg button[aria-pressed="true"] { background: var(--red); color: var(--on-red); }
+.iv-seg button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+.iv-modelos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--muted); }
+.iv-modelos .bt-leve { min-height: 36px; padding: 6px 10px; }
+
+/* Lista de classes */
+.iv-classes { display: flex; flex-direction: column; gap: 8px; }
+.iv-classe { display: grid; grid-template-columns: 10px minmax(0, 1fr) 88px auto; gap: 8px; align-items: center; }
+.iv-classes.com-saldo .iv-classe { grid-template-columns: 10px minmax(0, 1fr) 88px minmax(0, 132px) auto; }
+.iv-classe-cabeca { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: -2px; }
+.iv-classe-cabeca span:last-child { width: 132px; }
+.iv-cor { display: block; width: 10px; height: 36px; border-radius: 4px; background: var(--iv-cor); flex: none; }
+.iv-nome { font: inherit; font-size: 15px; min-width: 0; width: 100%; padding: 10px 10px; border: 0; border-bottom: 1.5px solid var(--line); background: transparent; color: var(--ink); border-radius: 0; }
+.iv-nome:focus { outline: none; border-bottom-color: var(--red); }
+.iv-peso input { text-align: right; padding-inline: 8px 4px; }
+.iv-classe-acoes { display: flex; }
+.iv-icone { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid transparent; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
+.iv-icone svg { width: 18px; height: 18px; }
+.iv-icone:hover:not(:disabled) { border-color: var(--line); color: var(--ink); }
+.iv-icone:disabled { opacity: 0.25; cursor: default; }
+.iv-del:hover:not(:disabled) { color: var(--red); }
+.iv-classe-cabeca .iv-classe-acoes { visibility: hidden; }
+
+.iv-soma { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.iv-ok { color: var(--iv-bom); }
+.iv-ok::before { content: "✓ "; }
+.iv-alerta { color: var(--iv-alerta); }
+.iv-alerta::before { content: "! "; font-weight: 700; }
+.iv-aviso { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+.iv-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-leve { font: inherit; font-size: 13px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 12px; min-height: 44px; cursor: pointer; }
+.bt-leve:hover { border-color: var(--ink); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Resultado */
+.iv-falta { border: 1.5px dashed var(--line); padding: 24px; color: var(--muted); margin: 0; }
+#iv-saida { display: flex; flex-direction: column; gap: 18px; }
+.iv-heroi { display: flex; flex-direction: column; gap: 2px; }
+.iv-heroi strong { font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1.05; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.iv-heroi small { font-size: 13px; color: var(--muted); }
+
+/* Barra empilhada: 2px de folga entre as fatias, pontas arredondadas */
+.iv-barra { position: relative; display: flex; gap: 2px; height: 22px; }
+.iv-barra i { display: block; min-width: 4px; flex-basis: 0; background: var(--iv-cor); }
+.iv-barra i:first-of-type { border-radius: 4px 0 0 4px; }
+.iv-barra i:last-of-type { border-radius: 0 4px 4px 0; }
+.iv-barra i:only-of-type { border-radius: 4px; }
+.iv-barra:hover i { opacity: 0.45; }
+.iv-barra:hover i:hover { opacity: 1; }
+.iv-tip {
+  position: absolute; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; white-space: nowrap;
+  background: var(--ink); color: var(--bg); padding: 6px 10px; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.iv-tip[hidden] { display: none; }
+.iv-tip strong { font-weight: 500; }
+
+.iv-itens { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.iv-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid var(--line); }
+.iv-item:last-child { border-bottom: 1px solid var(--line); }
+.iv-item .iv-cor { height: 28px; }
+.iv-item-nome { display: flex; flex-direction: column; gap: 2px; font-size: 15px; min-width: 0; }
+.iv-item-nome small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.iv-item b { font-weight: 500; font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.iv-item.zero b { color: var(--muted); }
+.iv-item.destaque { background: var(--surface); }
+.iv-carteira { margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.iv-recado { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; padding: 8px 12px; border-left: 4px solid var(--iv-bom); background: var(--surface); }
+.iv-recado[hidden] { display: none; }
+.iv-recado .bt-leve { min-height: 36px; padding: 4px 10px; }
+.iv-regras { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+@media (max-width: 900px) {
+  .iv-colunas { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .iv-resultado { position: static; }
+}
+@media (max-width: 560px) {
+  .iv-classe-cabeca { display: none; }
+  /* cada classe vira um bloco: nome em cima; peso, saldo e ações embaixo */
+  .iv-classe, .iv-classes.com-saldo .iv-classe {
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    grid-template-areas: "cor nome nome" "cor peso acoes";
+    padding: 8px 0; border-top: 1px solid var(--line); row-gap: 6px;
+  }
+  .iv-classes.com-saldo .iv-classe { grid-template-areas: "cor nome nome" "cor peso peso" "cor saldo acoes"; }
+  .iv-classe > .iv-cor { grid-area: cor; height: 100%; }
+  .iv-nome { grid-area: nome; }
+  .iv-peso { grid-area: peso; max-width: 140px; }
+  .iv-saldo { grid-area: saldo; }
+  .iv-classe-acoes { grid-area: acoes; justify-self: end; }
+  .iv-peso::before, .iv-saldo::before { content: "Peso"; padding: 0 0 0 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .iv-saldo::before { content: "Já tenho"; padding-right: 8px; }
+  .iv-pct { grid-template-columns: minmax(0, 1fr) 96px; }
+  .iv-seg button { font-size: 13px; }
+}
+
+/* Divisão ainda não decidida: aviso com o botão de confirmar */
+.iv-confirmar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 14px; border: 2px dashed var(--ink); background: var(--surface); }
+.iv-confirmar[hidden] { display: none; }
+.iv-confirmar p { margin: 0; flex: 1 1 260px; font-size: 14px; line-height: 1.45; }

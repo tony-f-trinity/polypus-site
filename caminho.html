@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caminho das finanças | Polypus</title>
+
+<meta name="description" content="Um passo a passo para organizar as finanças: investir primeiro, depois os gastos correntes, e o que sobrar para os objetivos de compra.">
+<link rel="icon" href="assets/polypus.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="theme-color" content="#F7F0EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140708" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Polypus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap">
+<link rel="stylesheet" href="css/polypus.css">
+<link rel="stylesheet" href="css/caminho.css">
+<link rel="modulepreload" href="wasm/caminho.js">
+<script>try{if(/[?&]embutido\b/.test(location.search))document.documentElement.classList.add('embutido');var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
+</head>
+<body>
+<header class="topo">
+  <div class="wrap topo-linha">
+    <a class="logo" href="index.html" aria-label="Polypus, início">
+        <span class="logo-marca" aria-hidden="true"></span>
+    </a>
+    <nav class="nav" aria-label="Seções">
+        <a href="index.html">Início</a>
+        <a href="servicos.html" aria-current="page">Serviços</a>
+        <a href="ferramentas.html">Ferramentas</a>
+        <a href="projetos.html">Projetos</a>
+    </nav>
+    <button type="button" class="bt-pilula bt-tema" data-tema aria-label="Mudar o tema">
+      <span class="so-claro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg></span><span class="so-escuro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></span>
+      <span class="tema-txt"><span class="so-claro">Escuro</span><span class="so-escuro">Claro</span></span>
+    </button>
+    <button type="button" class="bt-pilula bt-menu" data-menu aria-expanded="false" aria-controls="pp-painel">
+      <svg class="ic-abrir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg><svg class="ic-fechar" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      Menu
+    </button>
+  </div>
+  <nav id="pp-painel" class="painel" aria-label="Menu" hidden>
+        <a href="index.html">Início</a>
+        <a href="servicos.html" aria-current="page">Serviços</a>
+        <a href="ferramentas.html">Ferramentas</a>
+        <a href="projetos.html">Projetos</a>
+  </nav>
+</header>
+<main class="wrap interna">
+  <div class="cabeca-pagina">
+    <p class="trilha"><a href="index.html">Início</a> / <a href="servicos.html">Serviços</a> / <a href="painel.html">Painel Polypus</a> / Caminho das finanças</p>
+    <h1><span class="marca">Caminho</span> das finanças</h1>
+    <p>Um passo a passo para dar destino a cada real: primeiro o que vai para investimentos, depois os gastos correntes (contas, comida, recompras) e, com o que sobrar, o lazer e os objetivos de compra do Hit Delights. Cada etapa usa uma ferramenta do Polypus, com os mesmos dados salvos.</p>
+  </div>
+  <div id="cm-app">
+    <p class="cm-carregando">Carregando o caminho…</p>
+    <noscript><p class="mudo">Ative o JavaScript do navegador para usar o Caminho.</p></noscript>
+  </div>
+  <p class="cm-dica">Tudo fica salvo só neste navegador. O Caminho lê o que as outras ferramentas salvaram e só muda os dados delas quando você clica num botão. Os cálculos rodam em Rust, compilado para WebAssembly.</p>
+</main>
+<footer class="rodape">
+  <div class="wrap rodape-dentro">
+    <div class="rodape-marca">
+      <p class="nome">Polypus</p>
+      <p class="lema"><span class="marca">Muitos braços, um só corpo.</span></p>
+      <p class="sobre">Ferramentas que construímos e projetos em que trabalhamos, reunidos num só lugar.</p>
+    </div>
+    <nav aria-label="Rodapé">
+      <a href="index.html">Início</a>
+      <a href="servicos.html">Serviços</a>
+      <a href="ferramentas.html">Ferramentas</a>
+      <a href="projetos.html">Projetos</a>
+    </nav>
+  </div>
+  <div class="wrap"><div class="rodape-base">© 2026 Polypus</div></div>
+</footer>
+<script src="js/dados.js"></script>
+<script src="js/polypus.js"></script>
+<script type="module" src="js/caminho.js"></script>
+</body>
+</html>

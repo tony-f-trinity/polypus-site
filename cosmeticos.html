@@ -3,15 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Consumo de cosméticos | Polypus</title>
+<title>Consumo de produtos | Polypus</title>
 
-<meta name="description" content="Cadastre seus cosméticos, quanto e quantas vezes usa: o site calcula quando comprar outro e quanto você gasta por mês.">
+<meta name="description" content="Contas fixas do mês, gastos comendo fora e produtos que acabam (cosméticos, limpeza, higiene, pet, escritório): cadastre o que você consome, quanto e quantas vezes usa, e o site calcula quando comprar outro e quanto você gasta por mês.">
 <link rel="icon" href="assets/polypus.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="theme-color" content="#F7F0EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140708" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Polypus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap">
 <link rel="stylesheet" href="css/polypus.css">
 <link rel="stylesheet" href="css/cosmeticos.css">
+<link rel="stylesheet" href="css/fora.css">
 <link rel="modulepreload" href="wasm/cosmeticos.js">
-<script>try{var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
+<link rel="modulepreload" href="wasm/caminho.js">
+<link rel="modulepreload" href="wasm/fora.js">
+<script>try{if(/[?&]embutido\b/.test(location.search))document.documentElement.classList.add('embutido');var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
 </head>
 <body>
 <header class="topo">
@@ -21,6 +32,7 @@
     </a>
     <nav class="nav" aria-label="Seções">
         <a href="index.html">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html" aria-current="page">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
     </nav>
@@ -35,21 +47,22 @@
   </div>
   <nav id="pp-painel" class="painel" aria-label="Menu" hidden>
         <a href="index.html">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html" aria-current="page">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
   </nav>
 </header>
 <main class="wrap interna">
   <div class="cabeca-pagina">
-    <p class="trilha"><a href="index.html">Início</a> / <a href="ferramentas.html">Ferramentas</a> / Consumo de cosméticos</p>
-    <h1><span class="marca">Consumo</span> de cosméticos</h1>
-    <p>Cadastre cada produto com o preço, o tamanho da embalagem, quanto usa de cada vez e quantas vezes usa. O site calcula quanto tempo a embalagem dura, quando comprar a próxima e quanto você gasta por mês com cada um e com todos juntos.</p>
+    <p class="trilha"><a href="index.html">Início</a> / <a href="ferramentas.html">Ferramentas</a> / Consumo de produtos</p>
+    <h1><span class="marca">Consumo</span> de produtos</h1>
+    <p>Para tudo o que acaba e precisa ser comprado de novo (menos comida): cosméticos e higiene, limpeza, lavanderia, casa (filtros, pilhas), saúde, bebê, pet, escritório. Cadastre cada produto com a categoria, o preço, o tamanho da embalagem, quanto usa de cada vez e quantas vezes usa. O site calcula quanto tempo a embalagem dura, quando comprar a próxima e quanto você gasta por mês com cada um, com cada categoria e com todos juntos. Na aba <strong>Contas fixas</strong> ficam as contas que chegam todo mês (aluguel, luz, internet, parcelas) e na aba <strong>Comer fora</strong> o que você compra pronto para comer (almoço, café, delivery), com o vale-refeição descontado. Tudo entra nos gastos do <a href="caminho.html">Caminho das finanças</a>.</p>
   </div>
   <div id="cs-app">
     <p class="cs-carregando">Carregando a calculadora…</p>
     <noscript><p class="mudo">Ative o JavaScript do navegador para usar a calculadora.</p></noscript>
   </div>
-  <p class="cs-dica">A lista fica salva só neste navegador; use <strong>Exportar</strong> para guardar uma cópia ou levar para outro aparelho. Os cálculos rodam em Rust, compilado para WebAssembly.</p>
+  <p class="cs-dica">Os produtos, as contas fixas e os gastos comendo fora ficam salvos só neste navegador; use <strong>Exportar</strong> (na aba Produtos) para guardar uma cópia da lista de produtos ou levar para outro aparelho. Os cálculos rodam em Rust, compilado para WebAssembly.</p>
 </main>
 <footer class="rodape">
   <div class="wrap rodape-dentro">
@@ -60,6 +73,7 @@
     </div>
     <nav aria-label="Rodapé">
       <a href="index.html">Início</a>
+      <a href="servicos.html">Serviços</a>
       <a href="ferramentas.html">Ferramentas</a>
       <a href="projetos.html">Projetos</a>
     </nav>
@@ -69,5 +83,6 @@
 <script src="js/dados.js"></script>
 <script src="js/polypus.js"></script>
 <script type="module" src="js/cosmeticos.js"></script>
+<script type="module" src="js/caminho-trilha.js"></script>
 </body>
 </html>

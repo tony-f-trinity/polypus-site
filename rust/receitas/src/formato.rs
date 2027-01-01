@@ -23,6 +23,7 @@ pub fn ler(texto: &str) -> Result<Dados, String> {
         }
         crate::calculo::validar_receita(r, &d.alimentos).map_err(|e| format!("Receita \"{}\": {e}", r.nome))?;
     }
+    crate::plano::arrumar(&mut d);
     Ok(d)
 }
 
@@ -133,6 +134,7 @@ pub fn exemplo() -> Dados {
             },
             gramas_por_unidade: g,
             obs: "Valores de exemplo. Confira a embalagem do seu produto.".into(),
+            sem_tabela: false,
         }
     }
     use Unidade::*;
@@ -146,6 +148,10 @@ pub fn exemplo() -> Dados {
         al(6, "Chocolate em pó 50%", G, 9.90, 200.0, 100.0, [400.0, 70.0, 50.0, 6.0, 8.0, 4.5, 8.0, 40.0], None),
         al(7, "Fermento químico", G, 4.50, 100.0, 100.0, [90.0, 22.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10000.0], None),
         al(8, "Manteiga com sal", G, 12.90, 200.0, 100.0, [726.0, 0.1, 0.1, 0.4, 82.4, 48.0, 0.0, 579.0], None),
+        al(9, "Arroz branco", G, 6.49, 1000.0, 100.0, [358.0, 78.8, 0.3, 7.2, 0.3, 0.1, 1.6, 1.0], None),
+        al(10, "Feijão carioca", G, 8.99, 1000.0, 100.0, [329.0, 61.2, 0.3, 20.0, 1.3, 0.3, 18.4, 2.0], None),
+        al(11, "Peito de frango", G, 21.90, 1000.0, 100.0, [159.0, 0.0, 0.0, 32.0, 2.5, 0.7, 0.0, 50.0], None),
+        al(12, "Brócolis congelado", G, 12.90, 1000.0, 100.0, [25.0, 4.0, 1.5, 2.1, 0.3, 0.1, 3.4, 3.0], None),
     ];
     let ing = |id, quantidade, medida| Ingrediente { alimento_id: id, quantidade, medida };
     let receitas = vec![Receita {
@@ -164,8 +170,27 @@ pub fn exemplo() -> Dados {
             ing(7, 15.0, Medida::G),
         ],
         preparo: "Bata os ovos, o açúcar e o óleo. Junte o leite, a farinha e o chocolate. Por último, o fermento. Asse em forno médio por cerca de 40 minutos.".into(),
+    },
+    Receita {
+        id: 2,
+        nome: "Marmita de frango com arroz e feijão".into(),
+        porcoes: 5.0,
+        peso_final_g: None,
+        margem_pct: None,
+        ingredientes: vec![
+            ing(9, 400.0, Medida::G),
+            ing(10, 250.0, Medida::G),
+            ing(11, 750.0, Medida::G),
+            ing(12, 500.0, Medida::G),
+            ing(5, 30.0, Medida::Ml),
+        ],
+        preparo: "Meal prep de domingo: cozinhe o arroz e o feijão, grelhe o frango em tiras e refogue o brócolis. Divida em 5 potes e guarde na geladeira (até 4 dias) ou no freezer.".into(),
     }];
-    Dados { versao: VERSAO_FORMATO, alimentos, receitas }
+    let plano = Plano {
+        itens: vec![ItemPlano { receita_id: 2, porcoes: 10.0 }, ItemPlano { receita_id: 1, porcoes: 4.0 }],
+        outros: 60.0,
+    };
+    Dados { versao: VERSAO_FORMATO, alimentos, receitas, plano }
 }
 
 #[cfg(test)]

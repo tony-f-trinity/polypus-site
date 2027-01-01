@@ -114,3 +114,118 @@
   .cs-produto { padding: 12px; }
   .cs-valor { font-size: 1.15rem; }
 }
+
+/* Categorias: seletor no produto, filtro e gasto por categoria */
+.cs-linha-nome { grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 44px; }
+.cs-categoria { font: inherit; font-size: 14px; padding: 8px; border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); min-width: 0; }
+.cs-filtro { margin: 4px 0 -4px; }
+.cs-filtro[hidden], .cs-categorias[hidden], .cs-produto[hidden], .cs-item[hidden] { display: none; }
+.cs-filtro-info { margin: 0; font-size: 13px; color: var(--muted); }
+.cs-categorias { display: flex; flex-direction: column; gap: 6px; }
+.cs-categorias h3 { margin: 0 0 4px; font-size: 1rem; }
+.cs-cat { font: inherit; text-align: left; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 8px 10px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); }
+.cs-cat:hover { border-color: var(--ink); }
+.cs-cat[aria-pressed="true"] { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+.cs-cat small { color: var(--muted); }
+.cs-cat-valor { font-variant-numeric: tabular-nums; text-align: right; }
+.cs-cat .cs-trilho { grid-column: 1 / -1; }
+.cs-item-cat { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+@media (max-width: 520px) {
+  .cs-linha-nome { grid-template-columns: minmax(0, 1fr) 44px; }
+  .cs-linha-nome .cs-categoria { grid-row: 2; grid-column: 1 / -1; font-size: 16px; }
+}
+
+/* ---------- Celular e app: abas e cartões de produto recolhíveis ---------- */
+/* Abas da ferramenta: Contas fixas | Produtos | Quando comprar.
+   No computador "Produtos" mostra as duas colunas (produtos e quando comprar) e a terceira aba some. */
+.cs-guias { position: sticky; top: 0; z-index: 15; display: flex; gap: 4px; background: var(--bg); border-bottom: 2px solid var(--ink); padding-top: 8px; margin-bottom: 4px; }
+.cs-guia { font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 0; padding: 12px 18px; min-height: 48px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.cs-guia:hover { background: var(--surface); }
+.cs-guia[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+.cs-guia:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+.cs-guia-n { font-size: 12px; padding: 2px 7px; background: var(--red); color: var(--on-red); font-variant-numeric: tabular-nums; }
+.cs-guia-n:empty { display: none; }
+#cs-guia-n-produtos, #cs-guia-n-contas, #cs-guia-n-fora { background: transparent; color: inherit; border: 1px solid currentColor; }
+#cs-guia-resultado { display: none; }
+.cs-guias ~ .cs-painel, .cs-guias ~ .cs-colunas > .cs-painel { border-top: 0; padding-top: 12px; }
+#cs-app[data-aba="contas"] .cs-colunas, #cs-app[data-aba="fora"] .cs-colunas,
+#cs-app:not([data-aba="contas"]) .cs-painel-contas, #cs-app:not([data-aba="fora"]) .cs-painel-fora { display: none; }
+.cs-painel-fora { padding-top: 12px; }
+.cs-painel-fora .cf-painel { border-top: 0; padding-top: 4px; }
+
+/* ---------- Contas fixas (dados do Caminho das finanças) ---------- */
+.cs-painel-contas { max-width: 920px; }
+.cx-intro { margin: 0; line-height: 1.55; max-width: 72ch; }
+.cx-dica { margin: 0; font-size: 13px; line-height: 1.5; padding: 8px 12px; border-left: 4px solid var(--cs-ok); background: var(--surface); }
+.cx-vazio { margin: 0; padding: 14px 16px; border: 1.5px dashed var(--line); color: var(--muted); font-size: 14px; }
+.cx-lista { display: flex; flex-direction: column; gap: 6px; }
+.cx-conta { display: grid; grid-template-columns: minmax(0, 1fr) 170px 140px auto 44px; gap: 6px; align-items: center; }
+.cs-painel .cx-conta-nome { font-size: 15px; padding: 10px 4px; border: 0; border-bottom: 1.5px solid var(--line); background: transparent; }
+.cs-painel .cx-conta-nome:focus { outline: none; border-bottom-color: var(--red); }
+.cs-painel .cx-conta select { font-size: 14px; min-height: 44px; padding: 6px 8px; }
+.cx-entrada { display: flex; align-items: center; border: 2px solid var(--ink); background: var(--bg); min-width: 0; }
+.cx-entrada:focus-within { outline: 2px solid var(--red); outline-offset: 1px; }
+.cx-entrada span { padding: 0 8px; color: var(--muted); font-size: 13px; flex: none; white-space: nowrap; }
+.cs-painel .cx-entrada input { flex: 1; font-size: 15px; padding: 9px 8px 9px 0; border: 0; background: transparent; font-variant-numeric: tabular-nums; outline: none; }
+.cx-juros { width: 120px; }
+.cs-painel .cx-juros input { padding-left: 8px; text-align: right; }
+.cx-del { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+.cx-del svg { width: 18px; height: 18px; }
+.cx-del:hover { border-color: var(--line); color: var(--red); }
+.cx-conta:not(:has(.cx-juros)) .cx-del { grid-column: 5; }
+.cx-dividas:empty { display: none; }
+.cx-dividas { margin: 0; padding-left: 18px; font-size: 13px; color: var(--red); line-height: 1.5; }
+.cx-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.cx-recado { margin: 0; padding: 10px 12px; border-left: 4px solid var(--cs-ok); background: var(--surface); font-size: 0.9rem; }
+.cx-recado[hidden] { display: none; }
+.cx-total { margin: 0; font-size: 1.05rem; border-top: 1px solid var(--line); padding-top: 14px; }
+.cx-total b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.cx-total small { color: var(--muted); font-size: 13px; }
+@media (max-width: 600px) {
+  .cx-conta { grid-template-columns: minmax(0, 1fr) 44px; padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+  .cs-painel .cx-conta-nome { grid-column: 1; grid-row: 1; }
+  .cx-conta .cx-del, .cx-conta:not(:has(.cx-juros)) .cx-del { grid-column: 2; grid-row: 1; }
+  .cx-conta select, .cx-conta .cx-entrada { grid-column: 1 / -1; }
+  .cx-juros { width: auto; }
+}
+.cs-abre { font: inherit; color: var(--ink); background: transparent; border: 0; padding: 0; margin: 0; width: 100%; min-height: 44px; cursor: pointer; text-align: left;
+  display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 10px; align-items: center; }
+.cs-abre-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-abre-nome { font-size: 1.05rem; overflow-wrap: anywhere; }
+.cs-abre-txt { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cs-abre-seta svg { display: block; width: 22px; height: 22px; }
+.cs-produto.aberto .cs-abre-seta svg { transform: rotate(180deg); }
+.cs-produto.aberto { border-color: var(--ink); }
+.cs-produto.aberto .cs-abre { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.cs-abre:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
+.cs-produto-corpo { display: flex; flex-direction: column; gap: 12px; }
+.cs-produto-corpo[hidden] { display: none; }
+.cs-fechar { align-self: flex-end; }
+.cs-lista { gap: 8px; }
+.cs-produto { padding: 10px 14px; }
+.cs-item-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-item-acoes:empty { display: none; }
+
+@media (max-width: 900px) {
+  .cs-guias { overflow-x: auto; scrollbar-width: none; }
+  .cs-guias::-webkit-scrollbar { display: none; }
+  .cs-guia { flex: 1 0 auto; padding: 12px 12px; white-space: nowrap; }
+  #cs-guia-resultado { display: inline-flex; }
+  .cs-colunas[data-aba="resultado"] > .cs-painel-produtos,
+  .cs-colunas[data-aba="produtos"] > .cs-painel-resultado { display: none; }
+  .cs-painel { border-top: 0; padding-top: 12px; }
+  .cs-painel > h2 { display: none; }   /* a aba já diz onde você está */
+}
+@media (max-width: 420px) {
+  .cs-guia { padding: 12px 6px; gap: 6px; white-space: nowrap; font-size: 15px; }
+}
+
+/* Lista vazia: como adicionar */
+.cs-como, .cx-como { padding: 14px 16px; border: 1.5px dashed var(--line); font-size: 14px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; }
+.cs-como p, .cx-como p { margin: 0; }
+.cs-como ol, .cx-como ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Aviso da lista comum de produtos */
+.cs-recado-comuns { margin: 0; padding: 8px 12px; font-size: 14px; border-left: 4px solid var(--red); background: var(--surface); }
+.cs-recado-comuns[hidden] { display: none; }

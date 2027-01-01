@@ -1,0 +1,30 @@
+{
+  "name": "Polypus",
+  "short_name": "Polypus",
+  "description": "Ferramentas da Polypus para casa e finanças: objetivos de compra, receitas, à vista ou parcelado, consumo de produtos e calendário de compras e pagamentos. Funcionam offline.",
+  "lang": "pt-BR",
+  "id": "./painel.html",
+  "start_url": "./painel.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F0EC",
+  "theme_color": "#C41E2A",
+  "categories": ["finance", "lifestyle", "productivity"],
+  "icons": [
+    { "src": "assets/app/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/app/icone-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/app/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Caminho das finanças", "short_name": "Caminho", "url": "./painel.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Hit Delights", "short_name": "Objetivos", "url": "./verba.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Custo e nutrição de receitas", "short_name": "Receitas", "url": "./receitas.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "À vista ou parcelado?", "short_name": "Parcelas", "url": "./parcelas.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Consumo de produtos", "short_name": "Consumo", "url": "./cosmeticos.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Calendário de compras e pagamentos", "short_name": "Calendário", "url": "./calendario.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Divisor de investimentos", "short_name": "Investimentos", "url": "./investimentos.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Comer fora", "short_name": "Comer fora", "url": "./fora.html", "icons": [{ "src": "assets/app/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

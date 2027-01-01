@@ -170,6 +170,30 @@ export class Distribuidor {
         }
     }
     /**
+     * Projeto novo com os produtos escolhidos (recortados ou duplicados, como em `levar`). O
+     * projeto começa com a maior prioridade entre eles. Devolve o id do projeto.
+     * @param {string} ids
+     * @param {string} nome
+     * @param {boolean} copiar
+     * @returns {number}
+     */
+    projeto_com(ids, nome, copiar) {
+        const ptr0 = passStringToWasm0(ids, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(nome, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.distribuidor_projeto_com(this.__wbg_ptr, ptr0, len0, ptr1, len1, copiar);
+        return ret >>> 0;
+    }
+    /**
+     * Soma (ou tira, se negativo) centavos à verba; usado pelo Caminho das finanças para levar a
+     * sobra do período. Em f64 para o JavaScript passar um número comum, não BigInt.
+     * @param {number} centavos
+     */
+    somar_verba(centavos) {
+        wasm.distribuidor_somar_verba(this.__wbg_ptr, centavos);
+    }
+    /**
      * Verba como aparece no campo ("2.500,00"), ou vazio.
      * @returns {string}
      */
@@ -188,6 +212,19 @@ export class Distribuidor {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
         }
+    }
+    /**
+     * Produto novo num lugar escolhido da lista. Com `alvo` (um produto), entra logo depois
+     * dele (ou antes, com `depois` falso), no mesmo projeto. Sem `alvo` (0), entra no fim do
+     * projeto `projeto` (0 = avulsos). Devolve o id.
+     * @param {number} alvo
+     * @param {boolean} depois
+     * @param {number} projeto
+     * @returns {number}
+     */
+    adicionar_em(alvo, depois, projeto) {
+        const ret = wasm.distribuidor_adicionar_em(this.__wbg_ptr, alvo, depois, projeto);
+        return ret >>> 0;
     }
     /**
      * @param {number} id
@@ -295,6 +332,14 @@ export class Distribuidor {
     total_projetos() {
         const ret = wasm.distribuidor_total_projetos(this.__wbg_ptr);
         return ret >>> 0;
+    }
+    /**
+     * A verba em centavos (f64 para o JavaScript).
+     * @returns {number}
+     */
+    verba_centavos() {
+        const ret = wasm.distribuidor_verba_centavos(this.__wbg_ptr);
+        return ret;
     }
     /**
      * Escolhe a cor de uma tag; uma cor desconhecida (ou vazia) volta para a automática.
@@ -418,6 +463,34 @@ export class Distribuidor {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Leva vários produtos (`ids` em JSON, ex.: `[3,5]`) para o fim do projeto `projeto`
+     * (0 = avulsos), na ordem em que estão na lista. Com `copiar`, os originais ficam onde
+     * estão e entram cópias, sem o mínimo travado (senão o mesmo dinheiro ficaria preso duas
+     * vezes). Devolve os ids que ficaram no destino (JSON).
+     * @param {string} ids
+     * @param {number} projeto
+     * @param {boolean} copiar
+     * @returns {string}
+     */
+    levar(ids, projeto, copiar) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(ids, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.distribuidor_levar(retptr, this.__wbg_ptr, ptr0, len0, projeto, copiar);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export_2(deferred2_0, deferred2_1, 1);
         }
     }
     /**

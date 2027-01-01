@@ -6,6 +6,14 @@
 <title>Polypus</title>
 <meta name="description" content="Ferramentas e projetos do Polypus.">
 <link rel="icon" href="assets/polypus.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="theme-color" content="#F7F0EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140708" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Polypus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap">
 <link rel="stylesheet" href="css/polypus.css">
 <script>try{var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
@@ -18,6 +26,7 @@
     </a>
     <nav class="nav" aria-label="Seções">
         <a href="index.html" aria-current="page">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
     </nav>
@@ -32,6 +41,7 @@
   </div>
   <nav id="pp-painel" class="painel" aria-label="Menu" hidden>
         <a href="index.html" aria-current="page">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
   </nav>
@@ -39,11 +49,13 @@
 <main class="wrap">
   <section class="abertura" aria-label="Apresentação">
     <div class="abertura-texto">
-      <p class="rotulo">Ferramentas e projetos</p>
+      <p class="rotulo">Serviços, ferramentas e projetos</p>
       <h1>Muitos braços, <span class="marca">um só corpo.</span></h1>
-      <p class="linha-fina">O Polypus reúne, num só lugar, as ferramentas que construímos e os projetos em que trabalhamos.</p>
+      <p class="linha-fina">O Polypus reúne, num só lugar, os serviços e as ferramentas que construímos e os projetos em que trabalhamos.</p>
       <div class="acoes">
-        <a class="btn" href="ferramentas.html">Ver ferramentas</a>
+        <a class="btn" href="caminho.html">Organizar minhas finanças</a>
+        <a class="btn btn-contorno" href="servicos.html">Ver serviços</a>
+        <a class="btn btn-contorno" href="ferramentas.html">Ver ferramentas</a>
         <a class="btn btn-contorno" href="projetos.html">Ver projetos</a>
       </div>
     </div>
@@ -57,6 +69,17 @@
         <div><strong data-conta="projetos">0</strong><span>projetos no total</span></div>
       </div>
     </aside>
+  </section>
+
+  <section class="secao" aria-labelledby="h-servicos">
+    <div class="secao-topo">
+      <div>
+        <h2 id="h-servicos"><span class="marca">Serviços</span></h2>
+        <p>Ferramentas do Polypus reunidas num só sistema.</p>
+      </div>
+      <a href="servicos.html">Todos os serviços</a>
+    </div>
+    <div class="grade-servicos" id="home-servicos"><noscript><p class="mudo">Ative o JavaScript do navegador para ver esta lista.</p></noscript></div>
   </section>
 
   <section class="secao" aria-labelledby="h-ferramentas">
@@ -90,6 +113,7 @@
     </div>
     <nav aria-label="Rodapé">
       <a href="index.html">Início</a>
+      <a href="servicos.html">Serviços</a>
       <a href="ferramentas.html">Ferramentas</a>
       <a href="projetos.html">Projetos</a>
     </nav>

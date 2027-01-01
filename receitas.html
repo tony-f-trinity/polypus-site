@@ -7,11 +7,19 @@
 
 <meta name="description" content="Cadastre alimentos com preço e tabela nutricional e calcule o custo e a nutrição das suas receitas.">
 <link rel="icon" href="assets/polypus.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="theme-color" content="#F7F0EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140708" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Polypus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap">
 <link rel="stylesheet" href="css/polypus.css">
 <link rel="stylesheet" href="css/receitas.css">
 <link rel="modulepreload" href="wasm/receitas.js">
-<script>try{var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
+<script>try{if(/[?&]embutido\b/.test(location.search))document.documentElement.classList.add('embutido');var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
 </head>
 <body>
 <header class="topo">
@@ -21,6 +29,7 @@
     </a>
     <nav class="nav" aria-label="Seções">
         <a href="index.html">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html" aria-current="page">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
     </nav>
@@ -35,6 +44,7 @@
   </div>
   <nav id="pp-painel" class="painel" aria-label="Menu" hidden>
         <a href="index.html">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html" aria-current="page">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
   </nav>
@@ -43,7 +53,7 @@
   <div class="cabeca-pagina">
     <p class="trilha"><a href="index.html">Início</a> / <a href="ferramentas.html">Ferramentas</a> / Custo e nutrição de receitas</p>
     <h1><span class="marca">Custo e nutrição</span> de receitas</h1>
-    <p>Cadastre o preço e a tabela nutricional dos alimentos que você usa. Monte a receita e veja na hora quanto ela custa, quanto custa cada porção e a informação nutricional final.</p>
+    <p>Cadastre o preço e a tabela nutricional dos alimentos que você usa. Monte a receita e veja na hora quanto ela custa, quanto custa cada porção e a informação nutricional final. É opcional no <a href="caminho.html">Caminho das finanças</a>: use só se quiser o custo da comida feita em casa.</p>
   </div>
   <div id="rc-app">
     <p class="rc-carregando">Carregando a calculadora…</p>
@@ -61,6 +71,7 @@
     </div>
     <nav aria-label="Rodapé">
       <a href="index.html">Início</a>
+      <a href="servicos.html">Serviços</a>
       <a href="ferramentas.html">Ferramentas</a>
       <a href="projetos.html">Projetos</a>
     </nav>
@@ -70,5 +81,6 @@
 <script src="js/dados.js"></script>
 <script src="js/polypus.js"></script>
 <script type="module" src="js/receitas.js"></script>
+<script type="module" src="js/caminho-trilha.js"></script>
 </body>
 </html>

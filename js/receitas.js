@@ -52,13 +52,15 @@ function msgErro(e) { return (e && e.message) || String(e); }
 /* ---------- Abas ---------- */
 function desenhar() {
   const conteudo = document.getElementById('rc-conteudo');
-  conteudo.replaceChildren(aba === 'receitas' ? telaReceitas() : telaAlimentos());
+  conteudo.replaceChildren(aba === 'receitas' ? telaReceitas() : aba === 'plano' ? telaPlano() : telaAlimentos());
+  const noPlano = JSON.parse(livro.plano()).linhas.length;
   document.querySelectorAll('[data-aba]').forEach((b) => {
     b.setAttribute('aria-pressed', b.dataset.aba === aba ? 'true' : 'false');
-    const n = b.dataset.aba === 'receitas' ? livro.total_receitas() : livro.total_alimentos();
+    const n = b.dataset.aba === 'receitas' ? livro.total_receitas() : b.dataset.aba === 'plano' ? noPlano : livro.total_alimentos();
     b.querySelector('span').textContent = n;
   });
   if (aba === 'receitas') atualizarResultado();
+  if (aba === 'plano') atualizarPlano();
 }
 function irPara(nova) {
   if (nova === aba) return;
@@ -103,17 +105,16 @@ function telaReceitas() {
     ))
   );
 
-  if (!livro.total_alimentos()) {
-    return h('div', { class: 'rc-receitas' }, coluna, h('div', { class: 'vazio' },
-      h('strong', null, 'Cadastre os alimentos primeiro'),
-      h('span', null, 'As receitas são montadas com os alimentos que você cadastra, com preço e tabela nutricional.'),
-      h('div', null, h('button', { type: 'button', class: 'btn', onclick: () => irPara('alimentos') }, 'Ir para Alimentos'))
-    ));
-  }
   if (!rascunho) {
     return h('div', { class: 'rc-receitas' }, coluna, h('div', { class: 'vazio' },
       h('strong', null, 'Nenhuma receita ainda'),
-      h('span', null, 'Crie uma receita, escolha os ingredientes e as quantidades. O custo e a tabela nutricional aparecem na hora.')
+      h('span', null, 'Esta ferramenta é opcional: use se quiser saber quanto custa o que você cozinha. Para começar:'),
+      h('ol', { class: 'rc-como' },
+        h('li', null, 'Clique em “+ Nova receita” e dê um nome (ex.: arroz com feijão).'),
+        h('li', null, 'Adicione cada ingrediente com a quantidade usada na receita, em gramas ou ml (ex.: arroz 500 g).'),
+        h('li', null, 'Ingrediente que ainda não está na aba Alimentos entra só com o nome e o preço por kg; depois, se quiser, complete lá o preço da embalagem e a tabela nutricional.'),
+        h('li', null, 'Diga quantas porções a receita rende. O custo por porção e a tabela nutricional aparecem na hora.')),
+      h('div', null, h('button', { type: 'button', class: 'btn', onclick: () => abrirReceita(0) }, '+ Nova receita'))
     ));
   }
   return h('div', { class: 'rc-receitas' }, coluna,
@@ -142,7 +143,7 @@ function campoNumero(rotulo, valor, aoMudar, extra = {}) {
 
 function editorReceita() {
   const r = rascunho;
-  const alimentos = JSON.parse(livro.alimentos());
+  let alimentos = JSON.parse(livro.alimentos());
 
   const nome = h('input', { id: 'rc-nome', type: 'text', value: r.nome, autocomplete: 'off', placeholder: 'Ex.: Bolo de cenoura' });
   nome.addEventListener('input', () => { r.nome = nome.value; marcarSujo(); });
@@ -174,7 +175,8 @@ function editorReceita() {
       h('button', { type: 'button', class: 'bt-leve', onclick: () => {
         r.ingredientes.push(novoIngrediente()); desenharLinhas(); marcarSujo();
         const sels = linhas.querySelectorAll('select.sel-alimento'); sels[sels.length - 1]?.focus();
-      } }, '+ Adicionar ingrediente')
+      } }, '+ Adicionar ingrediente'),
+      cadastroRapido(() => alimentos, (novos) => { alimentos = novos; }, desenharLinhas, linhas)
     ),
     h('label', { class: 'rc-campo' }, h('span', null, 'Modo de preparo'), preparo),
     h('div', { class: 'rc-acoes' },
@@ -191,6 +193,59 @@ function editorReceita() {
     ),
     msg
   );
+}
+
+/* Cadastro rápido: ingrediente novo entra na receita só com o nome e o preço por kg.
+   O alimento é criado por peso, sem tabela nutricional (marcado para completar depois).
+   Se o nome já existe, usa o alimento cadastrado. */
+function cadastroRapido(lerAlimentos, trocarAlimentos, redesenhar, linhas) {
+  const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const nome = h('input', { type: 'text', id: 'rc-rapido-nome', autocomplete: 'off', list: 'rc-rapido-nomes', placeholder: 'Ex.: Gengibre' });
+  const preco = h('input', { type: 'text', id: 'rc-rapido-preco', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Ex.: 24,90' });
+  const nomes = h('datalist', { id: 'rc-rapido-nomes' });
+  const dica = h('p', { class: 'rc-rapido-dica', id: 'rc-rapido-dica', role: 'status' });
+  const existente = () => lerAlimentos().find((a) => norm(a.nome) === norm(nome.value));
+  const ajustar = () => {
+    nomes.replaceChildren(...lerAlimentos().map((a) => h('option', { value: a.nome })));
+    const a = nome.value.trim() ? existente() : null;
+    preco.disabled = !!a;
+    dica.classList.remove('erro');
+    dica.textContent = a ? `“${a.nome}” já está cadastrado: entra com o preço salvo (${moeda(a.preco_referencia)} ${a.rotulo_referencia}).` : '';
+  };
+  nome.addEventListener('input', ajustar);
+  preco.addEventListener('input', () => preco.setAttribute('aria-invalid', preco.value.trim() && lerOuNulo(preco.value) == null ? 'true' : 'false'));
+
+  const adicionar = (ev) => {
+    ev.preventDefault();
+    const ja = existente();
+    const valor = lerOuNulo(preco.value);
+    if (!nome.value.trim()) { dica.textContent = 'Escreva o nome do ingrediente.'; dica.classList.add('erro'); nome.focus(); return; }
+    if (!ja && valor == null) { dica.textContent = 'Informe o preço por kg (pode ser 0).'; dica.classList.add('erro'); preco.focus(); return; }
+    let id;
+    try { id = livro.cadastro_rapido(nome.value, ja ? 0 : valor); } catch (e) { dica.textContent = msgErro(e); dica.classList.add('erro'); return; }
+    guardar();
+    trocarAlimentos(JSON.parse(livro.alimentos()));
+    const r = rascunho;
+    const vazia = r.ingredientes.findIndex((g) => !g.alimento_id);
+    const ing = { alimento_id: id, quantidade: NaN, medida: ja ? (JSON.parse(livro.medidas_do_alimento(id))[0]?.valor || 'g') : 'g' };
+    const pos = vazia >= 0 ? vazia : r.ingredientes.length;
+    r.ingredientes[pos] = ing;
+    redesenhar(); marcarSujo();
+    const qtds = linhas.querySelectorAll('input.qtd'); qtds[pos]?.focus();
+    const nomeFeito = lerAlimentos().find((a) => a.id === id)?.nome || nome.value;
+    nome.value = ''; preco.value = ''; preco.disabled = false;
+    ajustar();
+    dica.textContent = ja ? `“${nomeFeito}” entrou na receita. Agora a quantidade.`
+      : `“${nomeFeito}” cadastrado a ${moeda(valor)} por kg e incluído. Agora a quantidade; a tabela nutricional dá para completar depois em Alimentos.`;
+  };
+  ajustar();
+  return h('form', { class: 'rc-rapido', novalidate: true, onsubmit: adicionar, 'aria-labelledby': 'rc-rapido-titulo' },
+    h('p', { class: 'rc-rapido-titulo', id: 'rc-rapido-titulo' }, h('strong', null, 'Ingrediente novo?'), ' Só o nome e o preço por kg.'),
+    h('div', { class: 'rc-rapido-campos' },
+      h('label', { class: 'rc-campo' }, h('span', null, 'Nome'), nome),
+      h('label', { class: 'rc-campo' }, h('span', null, 'Preço por kg (R$)'), preco),
+      h('button', { type: 'submit', class: 'btn' }, 'Adicionar')),
+    nomes, dica);
 }
 
 function linhaIngrediente(ing, i, alimentos, redesenhar) {
@@ -282,7 +337,11 @@ function atualizarResultado() {
     ))) : null;
 
   const avisos = res.avisos.length ? h('ul', { class: 'rc-avisos' }, res.avisos.map((a) => h('li', null, a))) : null;
-  alvo.replaceChildren(numeros, avisos || '', tabela, custos || '');
+  const semTabela = res.sem_tabela.length ? h('p', { class: 'rc-sem-tabela' },
+    h('strong', null, 'Tabela nutricional incompleta. '),
+    `${res.sem_tabela.map((n) => `“${n}”`).join(', ')} ${res.sem_tabela.length === 1 ? 'foi cadastrado' : 'foram cadastrados'} só com o preço e não ${res.sem_tabela.length === 1 ? 'entra' : 'entram'} na tabela. `,
+    h('button', { type: 'button', class: 'bt-link', onclick: () => irPara('alimentos') }, 'Completar em Alimentos')) : null;
+  alvo.replaceChildren(numeros, avisos || '', semTabela || '', tabela, custos || '');
 }
 
 function salvarReceita() {
@@ -300,6 +359,111 @@ function salvarReceita() {
     msg.className = 'rc-msg erro';
     msg.textContent = msgErro(e);
   }
+}
+
+/* ======================================================================
+   PLANO DA SEMANA (meal prep)
+   ====================================================================== */
+function telaPlano() {
+  const p = JSON.parse(livro.plano());
+  const todas = JSON.parse(livro.receitas());
+  const fora = todas.filter((r) => !p.linhas.some((l) => l.receita_id === r.id));
+
+  const linhas = h('tbody', { id: 'rc-plano-linhas' }, p.linhas.map((l) => {
+    const campo = h('input', {
+      type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'rc-plano-porcoes', id: `rc-plano-${l.receita_id}`,
+      value: valorCampo(l.porcoes), 'aria-label': `Porções de ${l.nome} na semana`,
+    });
+    campo.addEventListener('input', () => {
+      const v = lerOuNulo(campo.value);
+      campo.setAttribute('aria-invalid', campo.value.trim() && v == null ? 'true' : 'false');
+      if (v == null || v <= 0) return; // vazio ou zero não tira do plano enquanto digita
+      livro.plano_definir(l.receita_id, v); guardar(); atualizarPlano();
+    });
+    campo.addEventListener('blur', () => { const v = lerOuNulo(campo.value); if (v == null || v <= 0) campo.value = valorCampo(JSON.parse(livro.plano()).linhas.find((x) => x.receita_id === l.receita_id)?.porcoes); });
+    return h('tr', { 'data-receita': l.receita_id },
+      h('td', { class: 'nome' }, h('strong', null, l.nome), h('span', { class: 'rc-plano-lotes' }, l.texto_lotes)),
+      h('td', null, campo),
+      h('td', { class: 'opc rc-plano-cp' }, moeda(l.custo_porcao)),
+      h('td', { class: 'rc-plano-custo' }, moeda(l.custo)),
+      h('td', { class: 'rc-plano-acao' }, h('button', {
+        type: 'button', class: 'rc-plano-tirar', 'aria-label': `Tirar ${l.nome} do plano`, title: 'Tirar do plano', html: ICONE_X,
+        onclick: () => { livro.plano_definir(l.receita_id, 0); guardar(); desenhar(); },
+      })));
+  }));
+
+  const escolha = h('select', { id: 'rc-plano-add', 'aria-label': 'Receita para pôr no plano' },
+    h('option', { value: '' }, fora.length ? 'Escolha uma receita…' : 'Todas as receitas já estão no plano'),
+    fora.map((r) => h('option', { value: r.id }, `${r.nome} · ${moeda(r.custo_porcao)} por porção`)));
+  const porcoesNova = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', id: 'rc-plano-add-porcoes', placeholder: 'Porções', 'aria-label': 'Porções na semana', value: '5' });
+  const adicionar = () => {
+    const id = Number(escolha.value);
+    const v = lerOuNulo(porcoesNova.value);
+    if (!id) { escolha.focus(); return; }
+    if (v == null || v <= 0) { porcoesNova.focus(); porcoesNova.setAttribute('aria-invalid', 'true'); return; }
+    livro.plano_definir(id, v); guardar(); desenhar();
+    const n = document.getElementById(`rc-plano-${id}`); if (n) n.focus();
+  };
+
+  const outros = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', id: 'rc-plano-outros', value: p.outros ? valorCampo(p.outros) : '', placeholder: '0,00' });
+  outros.addEventListener('input', () => {
+    const v = lerOuNulo(outros.value);
+    outros.setAttribute('aria-invalid', outros.value.trim() && v == null ? 'true' : 'false');
+    livro.plano_outros(v == null ? 0 : v); guardar(); atualizarPlano();
+  });
+
+  const vazio = !todas.length
+    ? h('div', { class: 'vazio' }, h('strong', null, 'Nenhuma receita ainda'), h('span', null, 'Crie receitas na aba Receitas e depois monte aqui o cardápio da semana.'),
+      h('div', null, h('button', { type: 'button', class: 'btn', onclick: () => irPara('receitas') }, 'Ir para Receitas')))
+    : null;
+
+  return h('div', { class: 'rc-plano' },
+    h('p', { class: 'rc-plano-intro' }, 'Monte o cardápio da semana: escolha as receitas e quantas porções você quer comer. Como a receita é feita inteira (meal prep), cada uma vira um número inteiro de lotes, e o custo conta os lotes: o que sobra vira porção extra, não falta de dinheiro.'),
+    vazio,
+    todas.length ? h('div', { class: 'rc-plano-grade' },
+      h('section', { class: 'rc-plano-esq', 'aria-label': 'Cardápio da semana' },
+        h('h2', null, 'Cardápio da semana'),
+        p.linhas.length ? h('div', { class: 'rc-tabela-wrap' }, h('table', { class: 'rc-tabela-al rc-plano-tabela' },
+          h('thead', null, h('tr', null,
+            h('th', { scope: 'col' }, 'Receita'), h('th', { scope: 'col' }, 'Porções'),
+            h('th', { scope: 'col', class: 'opc' }, 'Por porção'), h('th', { scope: 'col' }, 'Custo dos lotes'), h('th', { scope: 'col' }, h('span', { class: 'mudo' }, '')))),
+          linhas)) : h('p', { class: 'rc-dica' }, 'Nenhuma receita no plano ainda.'),
+        fora.length ? h('div', { class: 'rc-plano-add' }, escolha, porcoesNova,
+          h('button', { type: 'button', class: 'btn', onclick: adicionar }, '+ Pôr no plano')) : null,
+        h('label', { class: 'rc-campo rc-plano-outros' },
+          h('span', null, 'Resto do mercado por semana'),
+          h('div', { class: 'rc-prefixo' }, h('b', null, 'R$'), outros),
+          h('small', null, 'Café, pão, frutas, lanches… o que não está nas receitas. Arredonde para cima (R$ 47,30 → R$ 50): a diferença vira sobra no fim do período.'))),
+      h('section', { class: 'rc-plano-dir', 'aria-label': 'Custo e lista de compras', 'aria-live': 'polite' },
+        h('div', { id: 'rc-plano-totais', class: 'rc-plano-totais' }),
+        h('h2', null, 'Lista de compras da semana'),
+        h('div', { id: 'rc-plano-compras' }))) : null);
+}
+
+function atualizarPlano() {
+  const p = JSON.parse(livro.plano());
+  for (const l of p.linhas) {
+    const tr = document.querySelector(`#rc-plano-linhas tr[data-receita="${l.receita_id}"]`);
+    if (!tr) continue;
+    tr.querySelector('.rc-plano-lotes').textContent = l.texto_lotes;
+    tr.querySelector('.rc-plano-custo').textContent = moeda(l.custo);
+  }
+  const totais = document.getElementById('rc-plano-totais');
+  if (!totais) return;
+  const caixa = (rotulo, valor, detalhe, classe) => h('div', { class: `rc-plano-numero ${classe || ''}` }, h('span', null, rotulo), h('strong', null, valor), detalhe ? h('small', null, detalhe) : null);
+  totais.replaceChildren(...[
+    caixa('Comer em casa por semana', moeda(p.total_semana), `receitas ${moeda(p.custo_receitas)} + resto do mercado ${moeda(p.outros)}`, 'grande'),
+    caixa('Por mês', moeda(p.total_mes), 'semana × 4,35'),
+    caixa('Por refeição', moeda(p.media_refeicao), `${num(p.refeicoes, 1)} ${p.refeicoes === 1 ? 'porção planejada' : 'porções planejadas'}`),
+    p.avisos.length ? h('ul', { class: 'rc-plano-avisos' }, p.avisos.map((a) => h('li', null, a))) : null].filter(Boolean));
+  const compras = document.getElementById('rc-plano-compras');
+  compras.replaceChildren(p.compras.length
+    ? h('div', null,
+      h('ul', { class: 'rc-plano-lista' }, p.compras.map((c) => h('li', null,
+        h('span', null, h('strong', null, c.nome), h('small', null, c.embalagem_texto ? `comprar ${c.embalagem_texto}` : '')),
+        h('b', null, c.quantidade_texto), h('span', { class: 'rc-plano-lista-custo' }, moeda(c.custo))))),
+      h('p', { class: 'rc-dica' }, `O custo é do que você usa. Sem nada em casa, comprando as embalagens inteiras, a ida ao mercado fica em ${moeda(p.custo_embalagens)} (mais o resto do mercado).`))
+    : h('p', { class: 'rc-dica' }, 'A lista aparece quando houver receitas no plano.'));
 }
 
 /* ======================================================================
@@ -328,7 +492,7 @@ function telaAlimentos() {
       const u = UNID[a.unidade];
       const base = `${num(a.base_nutricional, 1)} ${u}`;
       return h('tr', null,
-        h('td', { class: 'nome' }, h('strong', null, a.nome),
+        h('td', { class: 'nome' }, h('strong', null, a.nome), a.sem_tabela ? h('span', { class: 'rc-selo-sem-tabela' }, 'Sem tabela nutricional') : null,
           h('span', null, a.usado_em.length ? `Em ${a.usado_em.length === 1 ? '1 receita' : a.usado_em.length + ' receitas'}: ${a.usado_em.join(', ')}` : 'Ainda não usado')),
         h('td', null, `${moeda(a.preco)}`, h('br'), h('span', { class: 'mudo', style: 'font-size:12px' }, `${num(a.qtd_embalagem, 1)} ${u}`)),
         h('td', null, moeda(a.preco_referencia), h('br'), h('span', { class: 'mudo', style: 'font-size:12px' }, a.rotulo_referencia)),
@@ -432,6 +596,7 @@ function abrirAlimento(id) {
       precoRef
     ),
     h('fieldset', null, h('legend', null, 'Tabela nutricional'),
+      a.sem_tabela ? h('p', { class: 'rc-sem-tabela' }, 'Cadastrado pela receita só com o preço. Preencha a tabela para ele entrar na informação nutricional.') : null,
       h('div', { class: 'rc-base' }, 'Valores por', base, rotBase),
       h('div', { class: 'rc-campos' }, NUTS.map(([k, t, u]) => rotuloCampo(`${t} (${u})`, nutInputs[k])))
     ),
@@ -492,8 +657,8 @@ function importar(arquivo) {
   }, () => alert('Não foi possível ler o arquivo.'));
 }
 function recomecar() {
-  if (!confirm('Apagar todos os alimentos e receitas deste navegador e voltar ao exemplo? Exporte antes se quiser guardar.')) return;
-  livro.free(); livro = Livro.exemplo(); guardar();
+  if (!confirm('Apagar todos os alimentos e receitas deste navegador e começar do zero? Exporte antes se quiser guardar.')) return;
+  livro.free(); livro = new Livro(); guardar();
   atual = null; rascunho = null; sujo = false; desenhar();
 }
 
@@ -507,9 +672,9 @@ async function iniciar() {
   }
   let salvo = null;
   try { salvo = localStorage.getItem(CHAVE); } catch (e) { /* sem armazenamento */ }
-  try { livro = salvo ? Livro.carregar(salvo) : Livro.exemplo(); } catch (e) {
-    alert('O caderno salvo neste navegador não pôde ser lido e foi trocado pelo exemplo.\n\n' + msgErro(e));
-    livro = Livro.exemplo();
+  try { livro = salvo ? Livro.carregar(salvo) : new Livro(); } catch (e) {
+    alert('O caderno salvo neste navegador não pôde ser lido; a ferramenta começa vazia.\n\n' + msgErro(e));
+    livro = new Livro();
   }
 
   const arquivo = h('input', { type: 'file', accept: 'application/json,.json', hidden: true });
@@ -518,7 +683,7 @@ async function iniciar() {
   const aba_ = (id, texto) => h('button', { type: 'button', class: 'chip', 'data-aba': id, 'aria-pressed': 'false', onclick: () => irPara(id) }, texto, ' ', h('span', null, ''));
   raiz.replaceChildren(
     h('div', { class: 'rc-barra' },
-      h('div', { class: 'chips', role: 'group', 'aria-label': 'Seções da ferramenta' }, aba_('receitas', 'Receitas'), aba_('alimentos', 'Alimentos')),
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'Seções da ferramenta' }, aba_('receitas', 'Receitas'), aba_('plano', 'Plano da semana'), aba_('alimentos', 'Alimentos')),
       h('div', { class: 'acoes-arquivo' },
         h('button', { type: 'button', class: 'bt-leve', onclick: exportar }, 'Exportar'),
         h('button', { type: 'button', class: 'bt-leve', onclick: () => arquivo.click() }, 'Importar'),
@@ -528,6 +693,7 @@ async function iniciar() {
     ),
     h('div', { id: 'rc-conteudo' })
   );
+  if (location.hash === '#plano') aba = 'plano';
   window.addEventListener('beforeunload', (ev) => { if (sujo) { ev.preventDefault(); ev.returnValue = ''; } });
   desenhar();
 }

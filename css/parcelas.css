@@ -102,3 +102,30 @@
   .pc-dupla { grid-template-columns: 1fr; }
   .pc-veredito { padding: 20px; }
 }
+
+/* ---------- Celular: comparação em cartões; mês a mês com a 1ª coluna fixa ---------- */
+@media (max-width: 640px) {
+  #pc-comparacao thead { display: none; }
+  #pc-comparacao, #pc-comparacao tbody { display: block; }
+  #pc-comparacao tbody { display: flex; flex-direction: column; gap: 10px; }
+  #pc-comparacao tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; padding: 14px; border: 1.5px solid var(--line); }
+  #pc-comparacao tbody tr[aria-selected="true"] { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--red); background: var(--surface); }
+  #pc-comparacao tbody tr td, #pc-comparacao tbody tr[aria-selected="true"] td,
+  #pc-comparacao tbody tr:hover td, #pc-comparacao tbody tr[aria-selected="true"] td:first-child { display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; text-align: left; white-space: normal; background: none; box-shadow: none; }
+  #pc-comparacao td[data-rotulo]::before { content: attr(data-rotulo); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  #pc-comparacao .pc-c-plano { order: -2; }
+  #pc-comparacao .pc-c-selo { order: -1; align-items: flex-end; }
+  #pc-comparacao .pc-c-selo .pc-selo { align-self: flex-end; }
+  #pc-comparacao .pc-c-plano .pc-plano { font-size: 1.15rem; }
+  #pc-comparacao .pc-c-dif { grid-column: 1 / -1; order: 1; }
+  #pc-comparacao .pc-dif { justify-content: flex-start; }
+  #pc-comparacao .pc-barra { flex: 1; width: auto; }
+
+  .pc-rolagem:has(#pc-mes) { margin-right: calc(-1 * var(--gutter)); }
+  #pc-mes th:first-child, #pc-mes td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); padding-right: 10px; box-shadow: 1px 0 0 var(--line); }
+  #pc-mes td { padding: 10px; font-size: 13px; }
+}
+
+.pc-como { padding: 14px 16px; border: 1.5px dashed var(--line); font-size: 14px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; }
+.pc-como p { margin: 0; }
+.pc-como ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }

@@ -11,6 +11,7 @@
 pub mod calculo;
 pub mod formato;
 pub mod modelo;
+pub mod plano;
 
 use calculo::{calcular, validar_alimento, validar_receita};
 use modelo::*;
@@ -136,6 +137,9 @@ impl Livro {
         if repetido {
             return Err(erro(format!("Já existe um alimento chamado \"{}\".", a.nome)));
         }
+        // Quem foi cadastrado rápido continua marcado até ganhar alguma informação nutricional.
+        let antes_sem_tabela = self.dados.alimentos.iter().any(|o| o.id == a.id && o.sem_tabela);
+        a.sem_tabela = antes_sem_tabela && a.nutrientes == Nutrientes::default();
         if a.id == 0 {
             a.id = self.proximo_id_alimento();
             let id = a.id;
@@ -158,6 +162,38 @@ impl Livro {
         }
         let id = a.id;
         self.dados.alimentos[pos] = a;
+        Ok(id)
+    }
+
+    /// Cadastro rápido, direto da receita: só o nome e o preço por kg. Se já existe um alimento
+    /// com esse nome, devolve o id dele sem mudar nada. Senão cria um alimento por peso
+    /// (embalagem de 1 kg) sem tabela nutricional, marcado para completar depois.
+    pub fn cadastro_rapido(&mut self, nome: &str, preco_kg: f64) -> Result<u32, JsError> {
+        let nome = nome.split_whitespace().collect::<Vec<_>>().join(" ");
+        if nome.is_empty() {
+            return Err(erro("Dê um nome ao ingrediente."));
+        }
+        if let Some(a) = self.dados.alimentos.iter().find(|a| formato::chave_ordem(&a.nome) == formato::chave_ordem(&nome)) {
+            return Ok(a.id);
+        }
+        if !(preco_kg.is_finite() && preco_kg >= 0.0) {
+            return Err(erro(format!("Informe o preço por kg de \"{nome}\" (pode ser 0).")));
+        }
+        let a = Alimento {
+            id: self.proximo_id_alimento(),
+            nome,
+            unidade: Unidade::G,
+            preco: preco_kg,
+            qtd_embalagem: 1000.0,
+            base_nutricional: 100.0,
+            nutrientes: Nutrientes::default(),
+            gramas_por_unidade: None,
+            obs: String::new(),
+            sem_tabela: true,
+        };
+        validar_alimento(&a).map_err(erro)?;
+        let id = a.id;
+        self.dados.alimentos.push(a);
         Ok(id)
     }
 
@@ -233,6 +269,7 @@ impl Livro {
 
     pub fn remover_receita(&mut self, id: u32) {
         self.dados.receitas.retain(|r| r.id != id);
+        self.dados.plano.itens.retain(|i| i.receita_id != id);
     }
 
     /// Copia uma receita com o nome "(cópia)". Devolve o id novo.
@@ -258,6 +295,27 @@ impl Livro {
     pub fn calcular_rascunho(&self, texto: &str) -> Result<String, JsError> {
         let r: Receita = serde_json::from_str(texto).map_err(|e| erro(format!("Rascunho inválido: {e}")))?;
         Ok(json(&calcular(&r, &self.dados.alimentos)))
+    }
+
+    // ---------- Plano da semana ----------
+
+    /// O plano da semana calculado: lotes, custo, média por refeição e lista de compras.
+    pub fn plano(&self) -> String {
+        json(&plano::calcular_plano(&self.dados))
+    }
+
+    /// Põe uma receita no plano ou muda as porções; 0 (ou menos) tira do plano.
+    pub fn plano_definir(&mut self, receita_id: u32, porcoes: f64) {
+        plano::definir(&mut self.dados, receita_id, porcoes);
+    }
+
+    /// O resto do mercado por semana, em reais.
+    pub fn plano_outros(&mut self, reais: f64) {
+        self.dados.plano.outros = plano::valor_ok(reais);
+    }
+
+    pub fn plano_limpar(&mut self) {
+        self.dados.plano = Plano::default();
     }
 
     pub fn total_alimentos(&self) -> usize {
@@ -324,6 +382,40 @@ mod testes {
         let res = calcular(r, &l.dados.alimentos);
         assert!(res.avisos.is_empty(), "{:?}", res.avisos);
         assert!(res.custo_total > 0.0);
+    }
+
+    #[test]
+    fn cadastro_rapido_so_com_nome_e_preco_por_kg() {
+        let mut l = Livro::exemplo();
+        let antes = l.total_alimentos();
+        let id = l.cadastro_rapido("  Gengibre   em pó ", 80.0).ok().unwrap();
+        assert_eq!(l.total_alimentos(), antes + 1);
+        let a = l.dados.alimentos.iter().find(|a| a.id == id).unwrap().clone();
+        assert_eq!(a.nome, "Gengibre em pó");
+        assert!(a.sem_tabela);
+        assert!((a.preco_unitario() - 0.08).abs() < 1e-12); // R$ 80/kg = R$ 0,08/g
+        // mesmo nome (outra grafia) reaproveita o alimento
+        assert_eq!(l.cadastro_rapido("gengibre EM PO", 1.0).ok().unwrap(), id);
+        assert_eq!(l.total_alimentos(), antes + 1);
+        // a receita avisa que a tabela está incompleta
+        let mut r = l.dados.receitas[0].clone();
+        r.ingredientes.push(Ingrediente { alimento_id: id, quantidade: 10.0, medida: Medida::G });
+        let res = calcular(&r, &l.dados.alimentos);
+        assert_eq!(res.sem_tabela, ["Gengibre em pó"]);
+        assert!(res.avisos.is_empty());
+        // salvar sem nutrientes mantém a marca; com nutrientes, tira
+        let mut b = a.clone();
+        b.preco = 90.0;
+        l.salvar_alimento(&serde_json::to_string(&b).unwrap()).ok().unwrap();
+        assert!(l.dados.alimentos.iter().find(|a| a.id == id).unwrap().sem_tabela);
+        b.nutrientes.energia_kcal = 50.0;
+        b.sem_tabela = false;
+        l.salvar_alimento(&serde_json::to_string(&b).unwrap()).ok().unwrap();
+        assert!(!l.dados.alimentos.iter().find(|a| a.id == id).unwrap().sem_tabela);
+        // e o arquivo guarda a marca
+        let mut l2 = Livro::exemplo();
+        l2.cadastro_rapido("Sal", 3.0).ok().unwrap();
+        assert!(formato::ler(&l2.exportar()).unwrap().alimentos.iter().any(|a| a.nome == "Sal" && a.sem_tabela));
     }
 
     #[test]

@@ -42,7 +42,12 @@ function desenharOpcoes() {
   const lista = $('pc-opcoes');
   const opcoes = JSON.parse(c.opcoes());
   if (!opcoes.length) {
-    lista.replaceChildren(h('p', { class: 'mudo' }, 'Nenhuma opção. Use “Adicionar opção” para começar.'));
+    lista.replaceChildren(h('div', { class: 'pc-como' },
+      h('p', null, h('strong', null, 'Nenhuma opção de parcelamento ainda.'), ' Para comparar:'),
+      h('ol', null,
+        h('li', null, 'Em “Menor valor à vista”, coloque o preço à vista (com o desconto do Pix ou boleto, se houver).'),
+        h('li', null, 'Use “+ Adicionar opção” para cada forma de parcelar que a loja oferece: o número de parcelas e o valor de cada uma (ex.: 10x de R$ 110).'),
+        h('li', null, 'Diga se a primeira parcela é paga no ato ou em 30 dias. O veredito compara com o dinheiro rendendo no CDI.'))));
     return;
   }
   lista.replaceChildren(...opcoes.map((o) => h('div', { class: 'pc-opcao' },
@@ -83,15 +88,15 @@ function atualizar(focarId) {
     const abrir = () => { c.selecionar(l.id); atualizar(`pc-linha-${l.id}`); };
     return h('tr', { id: `pc-linha-${l.id}`, tabindex: '0', 'aria-selected': String(l.selecionada), onclick: abrir,
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } } },
-      h('td', null, h('span', { class: 'pc-plano' }, l.plano)),
-      h('td', null, l.total),
-      h('td', null, l.juros),
-      h('td', null, l.aplicar),
-      h('td', null, h('div', { class: 'pc-dif' },
+      h('td', { class: 'pc-c-plano' }, h('span', { class: 'pc-plano' }, l.plano)),
+      h('td', { 'data-rotulo': 'Total pago' }, l.total),
+      h('td', { 'data-rotulo': 'Juros embutido' }, l.juros),
+      h('td', { 'data-rotulo': 'Precisa aplicar hoje' }, l.aplicar),
+      h('td', { 'data-rotulo': 'Diferença hoje', class: 'pc-c-dif' }, h('div', { class: 'pc-dif' },
         h('span', { class: classe }, l.diferenca),
         h('span', { class: 'pc-barra', 'aria-hidden': 'true' }, h('i', { class: l.barra >= 0 ? 'pos' : 'neg', style: `width:${largura}%` })))),
-      h('td', { class: l.sobra_falta ? 'pc-neg' : null }, l.sobra),
-      h('td', null, h('span', { class: 'pc-selo', 'data-tipo': l.tipo }, l.selo)));
+      h('td', { 'data-rotulo': 'Sobra no fim', class: l.sobra_falta ? 'pc-neg' : null }, l.sobra),
+      h('td', { class: 'pc-c-selo' }, h('span', { class: 'pc-selo', 'data-tipo': l.tipo }, l.selo)));
   }));
 
   const d = r.detalhe;
@@ -127,7 +132,9 @@ async function iniciar() {
   }
   let salvo = null;
   try { salvo = localStorage.getItem(CHAVE); } catch (e) { /* sem armazenamento */ }
-  try { c = salvo ? Comparador.carregar(salvo) : Comparador.exemplo(); } catch (e) { c = Comparador.exemplo(); }
+  // Nada salvo: começa sem preço nem parcelas; só a taxa do CDI (referência de mercado) vem preenchida.
+  const vazio = () => { const ex = Comparador.exemplo(); const cdi = ex.cdi_campo(); ex.free(); const n = new Comparador(); n.definir_cdi(cdi); return n; };
+  try { c = salvo ? Comparador.carregar(salvo) : vazio(); } catch (e) { c = vazio(); }
 
   const primeira = (noAto) => { c.definir_primeira_no_ato(noAto); preencherGerais(); atualizar(); };
   const th = (...t) => h('tr', null, t.map((x) => h('th', { scope: 'col' }, x)));
@@ -157,11 +164,7 @@ async function iniciar() {
         h('div', { class: 'pc-acoes' },
           h('button', { type: 'button', class: 'btn', onclick: () => {
             const id = c.adicionar(); desenharOpcoes(); atualizar(); const n = $(`pc-parcela-${id}`); if (n) n.focus();
-          } }, '+ Adicionar opção'),
-          h('button', { type: 'button', class: 'bt-leve', onclick: () => {
-            if (!confirm('Trocar os valores atuais pelo exemplo?')) return;
-            c.restaurar_exemplo(); preencherGerais(); desenharOpcoes(); atualizar();
-          } }, 'Restaurar exemplo'))),
+          } }, '+ Adicionar opção'))),
       h('section', { class: 'pc-painel', 'aria-label': 'Resultado', 'aria-live': 'polite' },
         h('h2', null, 'Veredito'),
         h('div', { id: 'pc-veredito' }),

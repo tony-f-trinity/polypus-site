@@ -2,7 +2,7 @@
 name = "verba"
 version = "0.1.0"
 edition = "2021"
-description = "Polypus: distribuidor de verba por prioridade (núcleo em Rust/WebAssembly)"
+description = "Polypus: Hit Delights, distribuidor de verba por prioridade (núcleo em Rust/WebAssembly)"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

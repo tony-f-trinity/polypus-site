@@ -1,0 +1,22 @@
+[package]
+name = "fora"
+version = "0.1.0"
+edition = "2021"
+description = "Polypus: quanto você gasta comendo fora e quanto economiza levando marmita (núcleo em Rust/WebAssembly)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# O custo da comida de casa sai do mesmo cálculo da ferramenta de Receitas.
+receitas = { path = "../receitas" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "=0.2.100"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

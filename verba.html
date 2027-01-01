@@ -3,10 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Distribuidor de verba por prioridade | Polypus</title>
+<title>Hit Delights: objetivos de compra por prioridade | Polypus</title>
 
-<meta name="description" content="Divida uma verba entre vários produtos de acordo com a prioridade de cada um.">
+<meta name="description" content="Planeje objetivos de compra: divida o dinheiro guardado entre os produtos que você quer comprar, de acordo com a prioridade de cada um.">
 <link rel="icon" href="assets/polypus.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<meta name="theme-color" content="#F7F0EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140708" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Polypus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap">
 <link rel="stylesheet" href="css/polypus.css">
 <link rel="stylesheet" href="css/verba.css">
@@ -15,7 +23,7 @@
 <link rel="modulepreload" href="js/verba-icones.js">
 <link rel="modulepreload" href="wasm/verba.js">
 <link rel="preload" href="wasm/verba_bg.wasm" as="fetch" type="application/wasm" crossorigin>
-<script>try{var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
+<script>try{if(/[?&]embutido\b/.test(location.search))document.documentElement.classList.add('embutido');var t=localStorage.getItem('pp-tema');if(t==='escuro'||t==='claro')document.documentElement.setAttribute('data-theme',t==='escuro'?'dark':'light')}catch(e){}</script>
 </head>
 <body>
 <header class="topo">
@@ -25,6 +33,7 @@
     </a>
     <nav class="nav" aria-label="Seções">
         <a href="index.html">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html" aria-current="page">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
     </nav>
@@ -39,21 +48,22 @@
   </div>
   <nav id="pp-painel" class="painel" aria-label="Menu" hidden>
         <a href="index.html">Início</a>
+        <a href="servicos.html">Serviços</a>
         <a href="ferramentas.html" aria-current="page">Ferramentas</a>
         <a href="projetos.html">Projetos</a>
   </nav>
 </header>
 <main class="wrap interna">
   <div class="cabeca-pagina">
-    <p class="trilha"><a href="index.html">Início</a> / <a href="ferramentas.html">Ferramentas</a> / Distribuidor de verba por prioridade</p>
-    <h1><span class="marca">Distribuidor de verba</span> por prioridade</h1>
-    <p>Informe quanto você tem, cadastre os produtos com preço e prioridade (0 a 5) e veja quanto vai para cada um: itens da mesma prioridade recebem o mesmo valor, e quanto maior a prioridade, maior o valor. Junte produtos em <strong>projetos</strong>, organize com <strong>tags</strong> coloridas e imagens, e trave mínimos com o cadeado.</p>
+    <p class="trilha"><a href="index.html">Início</a> / <a href="ferramentas.html">Ferramentas</a> / Hit Delights</p>
+    <h1><span class="marca">Hit</span> Delights</h1>
+    <p>Planeje seus objetivos de compra. Informe quanto você tem guardado, cadastre os produtos que quer comprar com preço e prioridade (0 a 5) e veja quanto do dinheiro vai para cada um: itens da mesma prioridade recebem o mesmo valor, e quanto maior a prioridade, maior o valor. Junte produtos em <strong>projetos</strong>, organize com <strong>tags</strong> coloridas e imagens, e trave mínimos com o cadeado.</p>
   </div>
   <div id="vb-app">
-    <p class="vb-carregando">Carregando o distribuidor…</p>
-    <noscript><p class="mudo">Ative o JavaScript do navegador para usar o distribuidor.</p></noscript>
+    <p class="vb-carregando">Carregando o Hit Delights…</p>
+    <noscript><p class="mudo">Ative o JavaScript do navegador para usar o Hit Delights.</p></noscript>
   </div>
-  <p class="vb-dica">A lista fica salva só neste navegador; use <strong>Baixar planilha (.csv)</strong> para guardar uma cópia ou levar para outro aparelho. Os cálculos rodam em Rust, compilado para WebAssembly, sempre em centavos inteiros.</p>
+  <p class="vb-dica">A lista fica salva só neste navegador; use <strong>Salvar (.CSV)</strong>, no alto da ferramenta, para guardar uma cópia ou levar para outro aparelho. Os cálculos rodam em Rust, compilado para WebAssembly, sempre em centavos inteiros.</p>
 </main>
 <footer class="rodape">
   <div class="wrap rodape-dentro">
@@ -64,6 +74,7 @@
     </div>
     <nav aria-label="Rodapé">
       <a href="index.html">Início</a>
+      <a href="servicos.html">Serviços</a>
       <a href="ferramentas.html">Ferramentas</a>
       <a href="projetos.html">Projetos</a>
     </nav>
@@ -73,5 +84,6 @@
 <script src="js/dados.js"></script>
 <script src="js/polypus.js"></script>
 <script type="module" src="js/verba.js"></script>
+<script type="module" src="js/caminho-trilha.js"></script>
 </body>
 </html>

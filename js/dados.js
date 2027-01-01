@@ -1,6 +1,12 @@
 /* Polypus — conteúdo do site.
    Este é o único arquivo que você precisa editar para adicionar ou mudar ferramentas e projetos.
-   As páginas Início, Ferramentas e Projetos leem daqui.
+   As páginas Início, Serviços, Ferramentas e Projetos leem daqui.
+
+   SERVIÇOS
+     nome, braco (área), descricao
+     link:      endereço do serviço. Deixe '' para mostrar "Em breve".
+     inclui:    nomes das ferramentas que o serviço reúne (aparecem como etiquetas no cartão)
+     destaque:  true para aparecer na página inicial
 
    FERRAMENTAS
      tipo:      'Nossa' (feita pelo Polypus) ou 'Recomendada' (de outra organização)
@@ -25,11 +31,17 @@
      destaque:  true para aparecer na página inicial
 */
 window.POLYPUS = {
+  servicos: [
+    { nome: 'Painel Polypus', braco: 'Casa e finanças', descricao: 'As ferramentas do Polypus num só lugar: um resumo com o custo das suas receitas, o andamento dos objetivos de compra, o veredito à vista ou parcelado, o gasto mensal com produtos de consumo o calendário com as próximas compras e os dias de pagamento, a divisão do salário entre os investimentos e o gasto comendo fora, tudo guiado pelo Caminho das finanças: investir primeiro, depois os gastos correntes, depois os opcionais, e cada ferramenta numa aba, com os mesmos dados salvos.', link: 'painel.html', inclui: ['Custo e nutrição de receitas', 'Hit Delights', 'À vista ou parcelado?', 'Consumo de produtos (com contas fixas e comer fora)', 'Caminho das finanças', 'Calendário de compras e pagamentos', 'Divisor de investimentos'], destaque: true }
+  ],
+
   ferramentas: [
-    { tipo: 'Nossa', nome: 'Custo e nutrição de receitas', braco: 'Alimentação', descricao: 'Cadastre preço e tabela nutricional dos alimentos e monte receitas: o site calcula o custo por porção e a informação nutricional final.', link: 'receitas.html', quem: 'Polypus', destaque: true },
-    { tipo: 'Nossa', nome: 'Distribuidor de verba por prioridade', braco: 'Finanças', descricao: 'Informe quanto você tem e os produtos com preço e prioridade de 0 a 5: o site divide a verba, dando uma fatia maior do preço a quem tem mais prioridade.', link: 'verba.html', quem: 'Polypus', destaque: true },
+    { tipo: 'Nossa', nome: 'Custo e nutrição de receitas', braco: 'Alimentação', descricao: 'Cadastre preço e tabela nutricional dos alimentos e monte receitas: o site calcula o custo por porção e a informação nutricional final. No plano da semana (meal prep), mostra quanto custa comer em casa e a lista de compras.', link: 'receitas.html', quem: 'Polypus', destaque: true },
+    { tipo: 'Nossa', nome: 'Hit Delights', braco: 'Finanças', descricao: 'Objetivos de compra: informe quanto você tem guardado e os produtos que quer comprar, com preço e prioridade de 0 a 5, e o site divide o dinheiro. Quem tem mais prioridade recebe mais. Feito para compras planejadas, não para contas do mês.', link: 'verba.html', quem: 'Polypus', destaque: true },
     { tipo: 'Nossa', nome: 'À vista ou parcelado?', braco: 'Finanças', descricao: 'Informe o preço à vista e o valor das parcelas: o site compara com deixar o dinheiro no CDI e pagar cada parcela com um resgate, já descontando o IR.', link: 'parcelas.html', quem: 'Polypus', destaque: true },
-    { tipo: 'Nossa', nome: 'Consumo de cosméticos', braco: 'Cuidados pessoais', descricao: 'Cadastre seus cosméticos com preço, tamanho da embalagem, quanto usa e quantas vezes: o site calcula quando comprar outro e o gasto mensal de cada um e de todos juntos.', link: 'cosmeticos.html', quem: 'Polypus', destaque: true },
+    { tipo: 'Nossa', nome: 'Consumo de produtos', braco: 'Casa', descricao: 'Cosméticos, limpeza, higiene, pet, escritório… tudo o que acaba e precisa ser comprado de novo (menos comida). Cadastre preço, embalagem, quanto usa e quantas vezes: o site calcula quando comprar outro e o gasto por mês de cada produto, de cada categoria e de todos juntos. Em outras abas ficam as contas fixas do mês (aluguel, luz, internet, parcelas) e o que você gasta comendo fora (com o vale-refeição descontado e a comparação com a marmita), tudo entrando no Caminho das finanças.', link: 'cosmeticos.html', quem: 'Polypus', destaque: true },
+    { tipo: 'Nossa', nome: 'Calendário de compras e pagamentos', braco: 'Finanças', descricao: 'Um calendário com o dia de comprar de novo cada produto do Consumo de produtos e os seus dias de pagamento (dia fixo, 5º dia útil, último dia útil), com feriados nacionais. Mostra quanto das compras cai em cada período entre um pagamento e outro e exporta tudo para o calendário do celular.', link: 'calendario.html', quem: 'Polypus', destaque: true },
+    { tipo: 'Nossa', nome: 'Divisor de investimentos', braco: 'Finanças', descricao: 'Informe o salário e a porcentagem que vai para investimentos: o site divide o valor entre as classes (reserva, renda fixa, ações, FIIs, exterior…) pelos pesos que você escolher, ou rebalanceia, mandando o aporte para o que está abaixo da meta.', link: 'investimentos.html', quem: 'Polypus', destaque: true },
     { tipo: 'Nossa', situacao: 'Rascunho', nome: 'Boletim de tarefas diário em impressora térmica', braco: 'Produtividade', descricao: 'Todo dia, imprime numa impressora térmica um boletim com as tarefas do dia. Definir fonte das tarefas, impressora e formato.', link: '', quem: 'Polypus', destaque: false },
     { tipo: 'Nossa', situacao: 'Rascunho', nome: 'Onde Abastecer', braco: 'Mobilidade', descricao: 'Compara postos de combustível pelo preço e pela distância para mostrar onde compensa abastecer. Definir fonte dos preços, combustíveis e região.', link: '', quem: 'Polypus', destaque: false },
     { tipo: 'Recomendada', nome: 'Consumer Rights Wiki', braco: 'Direitos do consumidor', descricao: 'Wiki colaborativa (em inglês) que documenta práticas abusivas de empresas contra consumidores: obsolescência programada, assinaturas forçadas, coleta de dados e produtos que deixam de funcionar.', link: 'https://consumerrights.wiki/w/Main_Page', quem: 'Consumer Action Taskforce', destaque: false }

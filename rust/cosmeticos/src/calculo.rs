@@ -1,7 +1,7 @@
 //! Quanto dura uma embalagem, quando comprar outra e quanto se gasta por mês.
 //!
 //! Para cada produto:
-//! - uso por dia   = quantidade por uso × vezes ÷ dias do período (dia 1, semana 7, mês 30,4375)
+//! - uso por dia   = quantidade por uso × vezes ÷ dias do período (dia 1, semana 7, mês 30,4375, ano 365,25)
 //! - duração       = tamanho da embalagem ÷ uso por dia
 //! - acaba em      = data em que foi aberto + duração
 //! - comprar em    = acaba em − antecedência escolhida
@@ -22,16 +22,18 @@ pub enum Periodo {
     Dia,
     Semana,
     Mes,
+    Ano,
 }
 
 impl Periodo {
-    pub const TODOS: [Periodo; 3] = [Periodo::Dia, Periodo::Semana, Periodo::Mes];
+    pub const TODOS: [Periodo; 4] = [Periodo::Dia, Periodo::Semana, Periodo::Mes, Periodo::Ano];
 
     pub fn dias(self) -> f64 {
         match self {
             Periodo::Dia => 1.0,
             Periodo::Semana => 7.0,
             Periodo::Mes => DIAS_MES,
+            Periodo::Ano => DIAS_ANO,
         }
     }
     pub fn chave(self) -> &'static str {
@@ -39,6 +41,7 @@ impl Periodo {
             Periodo::Dia => "dia",
             Periodo::Semana => "semana",
             Periodo::Mes => "mes",
+            Periodo::Ano => "ano",
         }
     }
     pub fn nome(self) -> &'static str {
@@ -46,6 +49,7 @@ impl Periodo {
             Periodo::Dia => "dia",
             Periodo::Semana => "semana",
             Periodo::Mes => "mês",
+            Periodo::Ano => "ano",
         }
     }
     /// Aceita "dia", "semana", "mes"/"mês", com ou sem "por".
@@ -56,6 +60,7 @@ impl Periodo {
             "dia" | "diario" | "d" => Some(Periodo::Dia),
             "semana" | "semanal" | "s" => Some(Periodo::Semana),
             "mes" | "mensal" | "m" => Some(Periodo::Mes),
+            "ano" | "anual" | "a" => Some(Periodo::Ano),
             _ => None,
         }
     }
@@ -68,16 +73,19 @@ pub enum Unidade {
     Ml,
     G,
     Un,
+    /// Metros (fio dental, papel-alumínio, filme plástico…).
+    M,
 }
 
 impl Unidade {
-    pub const TODAS: [Unidade; 3] = [Unidade::Ml, Unidade::G, Unidade::Un];
+    pub const TODAS: [Unidade; 4] = [Unidade::Ml, Unidade::G, Unidade::Un, Unidade::M];
 
     pub fn chave(self) -> &'static str {
         match self {
             Unidade::Ml => "ml",
             Unidade::G => "g",
             Unidade::Un => "un",
+            Unidade::M => "m",
         }
     }
     /// Como aparece no seletor.
@@ -86,6 +94,7 @@ impl Unidade {
             Unidade::Ml => "ml",
             Unidade::G => "g",
             Unidade::Un => "unidades",
+            Unidade::M => "metros",
         }
     }
     pub fn ler(texto: &str) -> Option<Unidade> {
@@ -93,6 +102,94 @@ impl Unidade {
             "ml" | "mililitro" | "mililitros" => Some(Unidade::Ml),
             "g" | "grama" | "gramas" => Some(Unidade::G),
             "un" | "un." | "unidade" | "unidades" | "u" => Some(Unidade::Un),
+            "m" | "metro" | "metros" => Some(Unidade::M),
+            _ => None,
+        }
+    }
+}
+
+/// Para que serve o produto: organiza a lista e mostra o gasto de cada tipo de coisa.
+/// Listas antigas (só de cosméticos) não têm categoria e entram como "pessoal".
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Categoria {
+    #[default]
+    Pessoal,
+    Limpeza,
+    Lavanderia,
+    Casa,
+    Saude,
+    Bebe,
+    Pet,
+    Escritorio,
+    Outros,
+}
+
+impl Categoria {
+    pub const TODAS: [Categoria; 9] = [
+        Categoria::Pessoal,
+        Categoria::Limpeza,
+        Categoria::Lavanderia,
+        Categoria::Casa,
+        Categoria::Saude,
+        Categoria::Bebe,
+        Categoria::Pet,
+        Categoria::Escritorio,
+        Categoria::Outros,
+    ];
+
+    pub fn chave(self) -> &'static str {
+        match self {
+            Categoria::Pessoal => "pessoal",
+            Categoria::Limpeza => "limpeza",
+            Categoria::Lavanderia => "lavanderia",
+            Categoria::Casa => "casa",
+            Categoria::Saude => "saude",
+            Categoria::Bebe => "bebe",
+            Categoria::Pet => "pet",
+            Categoria::Escritorio => "escritorio",
+            Categoria::Outros => "outros",
+        }
+    }
+    pub fn nome(self) -> &'static str {
+        match self {
+            Categoria::Pessoal => "Cuidados pessoais",
+            Categoria::Limpeza => "Limpeza",
+            Categoria::Lavanderia => "Lavanderia",
+            Categoria::Casa => "Casa e manutenção",
+            Categoria::Saude => "Saúde",
+            Categoria::Bebe => "Bebê",
+            Categoria::Pet => "Pet",
+            Categoria::Escritorio => "Escritório e papelaria",
+            Categoria::Outros => "Outros",
+        }
+    }
+    /// Aceita a chave, o nome (com ou sem acento) e alguns sinônimos.
+    pub fn ler(texto: &str) -> Option<Categoria> {
+        let t: String = texto
+            .trim()
+            .to_lowercase()
+            .chars()
+            .map(|c| match c {
+                'á' | 'à' | 'â' | 'ã' => 'a',
+                'é' | 'ê' => 'e',
+                'í' => 'i',
+                'ó' | 'ô' | 'õ' => 'o',
+                'ú' => 'u',
+                'ç' => 'c',
+                c => c,
+            })
+            .collect();
+        match t.as_str() {
+            "pessoal" | "cuidados pessoais" | "cosmeticos" | "cosmetico" | "higiene" | "higiene pessoal" | "beleza" => Some(Categoria::Pessoal),
+            "limpeza" | "limpeza da casa" => Some(Categoria::Limpeza),
+            "lavanderia" | "roupas" => Some(Categoria::Lavanderia),
+            "casa" | "casa e manutencao" | "manutencao" => Some(Categoria::Casa),
+            "saude" | "farmacia" => Some(Categoria::Saude),
+            "bebe" | "bebes" | "infantil" => Some(Categoria::Bebe),
+            "pet" | "pets" | "animais" => Some(Categoria::Pet),
+            "escritorio" | "escritorio e papelaria" | "papelaria" => Some(Categoria::Escritorio),
+            "outros" | "outro" => Some(Categoria::Outros),
             _ => None,
         }
     }
@@ -228,8 +325,10 @@ mod testes {
     fn le_textos() {
         assert_eq!(Periodo::ler("Mês"), Some(Periodo::Mes));
         assert_eq!(Periodo::ler("por semana"), Some(Periodo::Semana));
-        assert_eq!(Periodo::ler("ano"), None);
+        assert_eq!(Periodo::ler("anual"), Some(Periodo::Ano));
+        assert_eq!(Periodo::ler("década"), None);
         assert_eq!(Unidade::ler("Unidades"), Some(Unidade::Un));
         assert_eq!(Unidade::ler("kg"), None);
+        assert_eq!(Unidade::ler("Metros"), Some(Unidade::M));
     }
 }

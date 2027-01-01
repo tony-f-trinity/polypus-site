@@ -1,4 +1,5 @@
-//! Polypus · Consumo de cosméticos — núcleo em Rust, compilado para WebAssembly.
+//! Polypus · Consumo de produtos (cosméticos, limpeza, higiene, pet… tudo o que acaba, menos comida)
+//! — núcleo em Rust, compilado para WebAssembly.
 //!
 //! Toda a regra mora aqui: a lista de produtos, a leitura e a formatação de valores,
 //! quantidades e datas, o cálculo de duração, data de compra e gasto, e o resumo que a tela
@@ -9,7 +10,7 @@ pub mod arquivo;
 pub mod calculo;
 pub mod formato;
 
-use calculo::{calcular, faltas, Calculo, Entrada, Periodo, Unidade, MAX_VEZES};
+use calculo::{calcular, faltas, Calculo, Categoria, Entrada, Periodo, Unidade, MAX_VEZES};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -27,6 +28,8 @@ pub struct Produto {
     pub id: u32,
     #[serde(default)]
     pub nome: String,
+    #[serde(default)]
+    pub categoria: Categoria,
     /// Centavos.
     #[serde(default)]
     pub preco: i64,
@@ -109,9 +112,10 @@ impl Dados {
 /// Lista de exemplo, com datas contadas a partir de hoje para mostrar todos os casos.
 pub fn exemplo_dados(hoje: i64) -> Dados {
     #[allow(clippy::too_many_arguments)]
-    let p = |nome: &str, preco: i64, embalagem: i64, unidade: Unidade, por_uso: i64, vezes: u32, periodo: Periodo, dias_atras: Option<i64>| Produto {
+    let p = |categoria: Categoria, nome: &str, preco: i64, embalagem: i64, unidade: Unidade, por_uso: i64, vezes: u32, periodo: Periodo, dias_atras: Option<i64>| Produto {
         id: 0,
         nome: nome.into(),
+        categoria,
         preco,
         embalagem,
         unidade,
@@ -120,18 +124,23 @@ pub fn exemplo_dados(hoje: i64) -> Dados {
         periodo,
         aberto: dias_atras.map(|d| formato::data_iso(hoje - d)).unwrap_or_default(),
     };
+    use Categoria::*;
     use Periodo::*;
     use Unidade::*;
     Dados {
         produtos: vec![
-            p("Shampoo", 3290, 400_000, Ml, 8_000, 4, Semana, Some(60)),
-            p("Condicionador", 2490, 200_000, Ml, 10_000, 4, Semana, Some(30)),
-            p("Protetor solar facial", 7990, 50_000, G, 1_200, 1, Dia, Some(20)),
-            p("Hidratante corporal", 4500, 400_000, Ml, 5_000, 1, Dia, Some(15)),
-            p("Desodorante roll-on", 1590, 50_000, Ml, 800, 1, Dia, Some(66)),
-            p("Sérum de vitamina C", 11900, 30_000, Ml, 300, 1, Dia, Some(10)),
-            p("Discos de algodão", 990, 80_000, Un, 2_000, 1, Dia, Some(5)),
-            p("Máscara de cabelo", 3990, 300_000, G, 25_000, 1, Semana, None),
+            p(Pessoal, "Shampoo", 3290, 400_000, Ml, 8_000, 4, Semana, Some(60)),
+            p(Pessoal, "Condicionador", 2490, 200_000, Ml, 10_000, 4, Semana, Some(30)),
+            p(Pessoal, "Protetor solar facial", 7990, 50_000, G, 1_200, 1, Dia, Some(20)),
+            p(Pessoal, "Hidratante corporal", 4500, 400_000, Ml, 5_000, 1, Dia, Some(15)),
+            p(Pessoal, "Desodorante roll-on", 1590, 50_000, Ml, 800, 1, Dia, Some(66)),
+            p(Pessoal, "Fio dental", 1290, 50_000, M, 400, 1, Dia, Some(40)),
+            p(Limpeza, "Detergente", 290, 500_000, Ml, 15_000, 2, Dia, Some(8)),
+            p(Limpeza, "Papel toalha (rolos)", 1190, 2_000, Un, 1_000, 1, Semana, Some(3)),
+            p(Lavanderia, "Sabão líquido para roupas", 4290, 3_000_000, Ml, 120_000, 3, Semana, Some(12)),
+            p(Casa, "Refil do filtro de água", 8990, 1_000, Un, 1_000, 2, Ano, Some(90)),
+            p(Casa, "Pilhas AA", 2490, 4_000, Un, 2_000, 6, Ano, None),
+            p(Pet, "Areia higiênica do gato", 3490, 4_000_000, G, 300_000, 1, Semana, Some(10)),
         ],
         ..Default::default()
     }
@@ -144,6 +153,7 @@ pub fn exemplo_dados(hoje: i64) -> Dados {
 struct ProdutoCampo<'a> {
     id: u32,
     nome: &'a str,
+    categoria: &'static str,
     preco: String,
     embalagem: String,
     unidade: &'static str,
@@ -159,6 +169,7 @@ impl<'a> From<&'a Produto> for ProdutoCampo<'a> {
         ProdutoCampo {
             id: p.id,
             nome: &p.nome,
+            categoria: p.categoria.chave(),
             preco: if p.preco > 0 { formato::campo(p.preco) } else { String::new() },
             embalagem: q(p.embalagem),
             unidade: p.unidade.chave(),
@@ -187,6 +198,8 @@ struct Bloco {
 struct ItemVista {
     id: u32,
     nome: String,
+    categoria: &'static str,
+    categoria_nome: &'static str,
     /// "acabou", "comprar", "ok" ou "sem-data".
     estado: &'static str,
     selo: &'static str,
@@ -206,6 +219,19 @@ struct ItemVista {
     parte_txt: String,
 }
 
+/// Gasto de uma categoria, do maior para o menor.
+#[derive(Serialize)]
+struct GastoCategoria {
+    chave: &'static str,
+    nome: &'static str,
+    mensal: String,
+    anual: String,
+    produtos: usize,
+    /// Parte do gasto mensal total (0 a 1).
+    parte: f64,
+    parte_txt: String,
+}
+
 #[derive(Serialize)]
 struct Incompleto {
     id: u32,
@@ -218,6 +244,7 @@ struct Resultado {
     vazio: bool,
     resumo: Vec<Bloco>,
     itens: Vec<ItemVista>,
+    por_categoria: Vec<GastoCategoria>,
     incompletos: Vec<Incompleto>,
 }
 
@@ -237,7 +264,89 @@ fn hoje_de(texto: &str) -> i64 {
     formato::ler_data(texto).unwrap_or(0)
 }
 
-/// Os cosméticos de uma pessoa.
+/// Os produtos que uma pessoa consome e repõe (o nome vem da primeira versão, só de cosméticos).
+// ---------- Compras previstas (usado pelo Calendário, rust/calendario) ----------
+
+/// Lê a lista que o Consumo salvou no navegador (o mesmo JSON de `exportar`). Texto inválido → `None`.
+pub fn ler_salvo(texto: &str) -> Option<Dados> {
+    serde_json::from_str::<Dados>(texto).ok().map(Dados::arrumar)
+}
+
+/// Uma compra prevista de um produto: o dia de comprar a próxima embalagem.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CompraPrevista {
+    pub id: u32,
+    pub nome: String,
+    pub categoria: &'static str,
+    pub categoria_nome: &'static str,
+    /// Dia de comprar (dias desde 1970).
+    pub comprar: i64,
+    /// Dia em que a embalagem da vez deve acabar.
+    pub acaba: i64,
+    /// Preço de uma embalagem, em centavos.
+    pub preco: i64,
+    /// A data de compra já passou e a pessoa ainda não marcou "Comprei um novo".
+    pub atrasada: bool,
+}
+
+/// Máximo de compras de um mesmo produto num intervalo (produtos que acabam em horas não lotam o calendário).
+const MAX_COMPRAS_PRODUTO: usize = 120;
+
+/// Todas as compras previstas entre `de` e `ate` (inclusive), em ordem de data.
+///
+/// A embalagem aberta acaba em `aberto + duração`; a próxima começa quando ela acaba e dura o
+/// mesmo tanto, e assim por diante. Cada compra fica `antecedencia` dias antes do fim da
+/// embalagem que ela substitui. Se a embalagem já devia ter acabado antes de hoje, a compra
+/// aparece como atrasada (no dia previsto, se estiver no intervalo, ou hoje) e as próximas
+/// passam a contar como se uma embalagem nova fosse aberta hoje.
+pub fn compras_previstas(dados: &Dados, hoje: i64, de: i64, ate: i64) -> Vec<CompraPrevista> {
+    let antecedencia = dados.antecedencia as i64;
+    let mut out = Vec::new();
+    for p in &dados.produtos {
+        let Some(c) = calcular(&p.entrada(), hoje) else { continue };
+        let Some(aberto) = formato::ler_data(&p.aberto) else { continue };
+        if !c.duracao.is_finite() || c.duracao <= 0.0 {
+            continue;
+        }
+        let nova = |comprar: i64, acaba: i64, atrasada: bool| CompraPrevista {
+            id: p.id,
+            nome: p.nome_ou_padrao(),
+            categoria: p.categoria.chave(),
+            categoria_nome: p.categoria.nome(),
+            comprar,
+            acaba,
+            preco: p.preco,
+            atrasada,
+        };
+        let mut inicio = aberto;
+        let acaba0 = aberto + c.duracao.floor() as i64;
+        if acaba0 < hoje {
+            // acabou e ninguém marcou a compra: fica pendente hoje (ou no dia previsto, se está à vista)
+            let comprar0 = acaba0 - antecedencia;
+            let dia = if comprar0 >= de { comprar0 } else { hoje };
+            if (de..=ate).contains(&dia) {
+                out.push(nova(dia, acaba0, true));
+            }
+            inicio = hoje;
+        }
+        let mut n = 0;
+        for k in 1.. {
+            let acaba = inicio + (c.duracao * k as f64).floor() as i64;
+            let comprar = (acaba - antecedencia).max(inicio);
+            if comprar > ate || n >= MAX_COMPRAS_PRODUTO {
+                break;
+            }
+            if comprar >= de {
+                let atrasada = comprar < hoje;
+                out.push(nova(if atrasada { hoje.max(de) } else { comprar }, acaba, atrasada));
+                n += 1;
+            }
+        }
+    }
+    out.sort_by(|a, b| a.comprar.cmp(&b.comprar).then(a.nome.cmp(&b.nome)));
+    out
+}
+
 #[wasm_bindgen]
 pub struct Necessaire {
     dados: Dados,
@@ -305,6 +414,17 @@ impl Necessaire {
     /// Opções do seletor de unidade (JSON `[{chave, nome}]`).
     pub fn unidades(&self) -> String {
         opcoes(&Unidade::TODAS, Unidade::chave, Unidade::nome)
+    }
+
+    /// Opções do seletor de categoria (JSON `[{chave, nome}]`).
+    pub fn categorias(&self) -> String {
+        opcoes(&Categoria::TODAS, Categoria::chave, Categoria::nome)
+    }
+
+    pub fn definir_categoria(&mut self, id: u32, chave: &str) {
+        if let Some(c) = Categoria::ler(chave) {
+            self.com(id, |p| p.categoria = c);
+        }
     }
 
     /// Opções do seletor de período (JSON `[{chave, nome}]`).
@@ -497,6 +617,8 @@ impl Necessaire {
                 let item = ItemVista {
                     id: p.id,
                     nome: p.nome_ou_padrao(),
+                    categoria: p.categoria.chave(),
+                    categoria_nome: p.categoria.nome(),
                     estado: s.estado,
                     selo: s.selo,
                     quando: s.quando,
@@ -552,10 +674,33 @@ impl Necessaire {
             },
         ];
 
+        let mut por_categoria: Vec<GastoCategoria> = Categoria::TODAS
+            .iter()
+            .filter_map(|&cat| {
+                let deles: Vec<&Calculo> = calculados.iter().filter(|(p, _)| p.categoria == cat).map(|(_, c)| c).collect();
+                if deles.is_empty() {
+                    return None;
+                }
+                let m: f64 = deles.iter().map(|c| c.mensal).sum();
+                let parte = if mensal > 0.0 { m / mensal } else { 0.0 };
+                Some(GastoCategoria {
+                    chave: cat.chave(),
+                    nome: cat.nome(),
+                    mensal: formato::moeda(cent(m)),
+                    anual: formato::moeda(cent(m * 12.0)),
+                    produtos: deles.len(),
+                    parte,
+                    parte_txt: formato::porcentagem(parte),
+                })
+            })
+            .collect();
+        por_categoria.sort_by(|a, b| b.parte.total_cmp(&a.parte));
+
         Resultado {
             vazio: calculados.is_empty(),
             resumo,
             itens: itens.into_iter().map(|i| i.2).collect(),
+            por_categoria,
             incompletos,
         }
     }
@@ -651,6 +796,71 @@ mod testes {
         assert_eq!(c["aberto"], "2026-12-31");
         n.definir_aberto(a, "");
         assert_eq!(serde_json::from_str::<serde_json::Value>(&n.campos(a)).unwrap()["aberto"], "");
+    }
+
+    #[test]
+    fn categorias_ano_e_metros() {
+        let mut n = Necessaire::new();
+        let a = n.adicionar(HOJE);
+        n.definir_nome(a, "Refil do filtro");
+        n.definir_categoria(a, "casa");
+        n.definir_preco(a, "90");
+        n.definir_embalagem(a, "1");
+        n.definir_unidade(a, "un");
+        n.definir_por_uso(a, "1");
+        n.definir_vezes(a, "2");
+        n.definir_periodo(a, "ano");
+        let b = n.adicionar(HOJE);
+        n.definir_categoria(b, "Cuidados pessoais");
+        n.definir_preco(b, "15");
+        n.definir_embalagem(b, "50");
+        n.definir_unidade(b, "m");
+        n.definir_por_uso(b, "0,5");
+        n.definir_vezes(b, "1");
+        let r = resultado(&n);
+        // filtro: 2 × R$ 90 por ano = R$ 15,00 por mês; fio dental: 100 dias, 30,4375 dias por mês → R$ 4,57
+        let cat = r["por_categoria"].as_array().unwrap();
+        assert_eq!(cat.len(), 2);
+        assert_eq!((cat[0]["chave"].as_str(), cat[0]["mensal"].as_str()), (Some("casa"), Some("R$\u{202f}15,00")));
+        assert_eq!(cat[1]["nome"], "Cuidados pessoais");
+        assert_eq!(cat[1]["mensal"], "R$\u{202f}4,57");
+        let filtro = r["itens"].as_array().unwrap().iter().find(|i| i["id"] == a).unwrap().clone();
+        assert_eq!(filtro["categoria_nome"], "Casa e manutenção");
+        assert!(filtro["rendimento"].as_str().unwrap().starts_with("Embalagem dura ≈ 6 meses"), "{}", filtro["rendimento"]);
+        let fio = r["itens"].as_array().unwrap().iter().find(|i| i["id"] == b).unwrap().clone();
+        assert!(fio["rendimento"].as_str().unwrap().ends_with("m por mês"), "{}", fio["rendimento"]);
+        // categoria desconhecida não muda nada
+        n.definir_categoria(b, "comida");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&n.campos(b)).unwrap()["categoria"], "pessoal");
+        // listas antigas (sem categoria) entram como cuidados pessoais
+        let velha = Necessaire::carregar(r#"{"formato":"polypus-cosmeticos","versao":1,"produtos":[{"nome":"Shampoo","preco":3290}]}"#).unwrap();
+        assert_eq!(velha.dados.produtos[0].categoria, Categoria::Pessoal);
+    }
+
+    #[test]
+    fn compras_previstas_repetem_e_atrasam() {
+        let h = formato::ler_data(HOJE).unwrap();
+        let mut d = Dados::default().arrumar();
+        d.antecedencia = 2;
+        // dura 10 dias, aberto hoje: compra em h+8, h+18, h+28…
+        d.produtos.push(Produto { id: 1, nome: "Sabonete".into(), preco: 500, embalagem: 10_000, unidade: Unidade::Un, por_uso: 1_000, vezes: 1, periodo: Periodo::Dia, aberto: formato::data_iso(h), ..Default::default() });
+        // acabou há 5 dias: atrasada hoje, e a próxima conta a partir de hoje
+        d.produtos.push(Produto { id: 2, nome: "Detergente".into(), preco: 300, embalagem: 10_000, unidade: Unidade::Un, por_uso: 1_000, vezes: 1, periodo: Periodo::Dia, aberto: formato::data_iso(h - 15), ..Default::default() });
+        // sem data de abertura: fica de fora
+        d.produtos.push(Produto { id: 3, nome: "Sem data".into(), embalagem: 10_000, por_uso: 1_000, vezes: 1, ..Default::default() });
+        let d = d.arrumar();
+        let c = compras_previstas(&d, h, h, h + 30);
+        let datas: Vec<(u32, i64, bool)> = c.iter().map(|x| (x.id, x.comprar - h, x.atrasada)).collect();
+        assert_eq!(datas, vec![(2, 0, true), (2, 8, false), (1, 8, false), (2, 18, false), (1, 18, false), (2, 28, false), (1, 28, false)]);
+        assert_eq!(c[2].acaba - h, 10);
+        // olhando só o passado não inventa compras
+        assert!(compras_previstas(&d, h, h - 60, h - 1).iter().all(|x| x.id == 2));
+        // produto que dura menos de um dia não lota o calendário
+        let mut d2 = d.clone();
+        d2.produtos[0].vezes = 50;
+        assert!(compras_previstas(&d2.arrumar(), h, h, h + 3650).iter().filter(|x| x.id == 1).count() <= MAX_COMPRAS_PRODUTO);
+        assert!(ler_salvo("lixo").is_none());
+        assert_eq!(ler_salvo(&arquivo::para_json(&d)).unwrap().produtos.len(), 3);
     }
 
     #[test]

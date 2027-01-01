@@ -11,7 +11,7 @@
 //! Tag;lazer;laranja
 //!
 //! Produto;Preço;Prioridade;Mínimo travado;Projeto;Tags;Imagem
-//! Aluguel;1.200,00;5;;;casa, contas fixas;icone:casa
+//! Celular novo;1.200,00;5;;;pessoal, trabalho;icone:celular
 //! Viagem de fim de ano;1.800,00;0;275,37;;lazer;icone:aviao
 //! Mão de obra;450,00;5;;Reforma do banheiro;casa;data:image/webp;base64,UklGR…
 //! ```
@@ -147,7 +147,7 @@ pub fn ler_com_verba(texto: &str) -> Result<(Dados, bool), String> {
     Ok((dados, tem_verba))
 }
 
-const NAO_E_LISTA: &str = "Este arquivo não é uma lista do Distribuidor de verba.";
+const NAO_E_LISTA: &str = "Este arquivo não é uma lista do Hit Delights.";
 
 /// Listas salvas em JSON pelas versões anteriores (só leitura, para migrar).
 fn ler_json_antigo(texto: &str) -> Result<Dados, String> {
@@ -162,7 +162,7 @@ fn ler_json_antigo(texto: &str) -> Result<Dados, String> {
     }
     let dados: Dados = serde_json::from_value(valor).map_err(|e| format!("A lista no arquivo tem dados inválidos ({e})."))?;
     if dados.versao > VERSAO_FORMATO {
-        return Err("Este arquivo foi feito por uma versão mais nova do Distribuidor de verba.".into());
+        return Err("Este arquivo foi feito por uma versão mais nova do Hit Delights.".into());
     }
     Ok(dados)
 }
@@ -324,7 +324,7 @@ mod testes {
     fn csv_guarda_tudo() {
         let mut d = exemplo();
         d.produtos[2].travado = Some(12345);
-        d.produtos[0].nome = "Aluguel; \"casa\"".into();
+        d.produtos[0].nome = "Celular; \"novo\"".into();
         d.projetos[0].travado = Some(50000);
         assert_eq!(volta(&d), d);
     }
@@ -372,7 +372,7 @@ mod testes {
         d.produtos[3].imagem = Some("data:image/jpeg;base64,/9j/4AAQSkZJRg==".into());
         let v = volta(&d);
         assert_eq!(v.cores_tags, d.cores_tags);
-        assert_eq!(v.produtos[0].imagem.as_deref(), Some("icone:casa"));
+        assert_eq!(v.produtos[0].imagem.as_deref(), Some("icone:celular"));
         assert_eq!(v.produtos[3].imagem, d.produtos[3].imagem);
         assert!(ler("Tag;casa;furta-cor").unwrap_err().contains("não existe"));
         assert!(ler("Produto;Preço;P;M;Proj;Tags;Imagem\nA;1;2;;;;javascript:x").unwrap_err().contains("imagem"));

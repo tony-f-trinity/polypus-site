@@ -144,6 +144,8 @@ pub struct Resultado {
     pub nutrientes: Vec<LinhaNutriente>,
     pub ingredientes: Vec<LinhaIngrediente>,
     pub avisos: Vec<String>,
+    /// Alimentos da receita cadastrados só com o preço: a tabela nutricional fica incompleta.
+    pub sem_tabela: Vec<String>,
 }
 
 /// Calcula custo e nutrição. Ingredientes inválidos não derrubam o cálculo: viram avisos,
@@ -154,6 +156,7 @@ pub fn calcular(r: &Receita, alimentos: &[Alimento]) -> Resultado {
     let mut total = Nutrientes::default();
     let mut custo_total = 0.0;
     let mut peso_cru = Some(0.0);
+    let mut sem_tabela: Vec<String> = Vec::new();
 
     for (i, ing) in r.ingredientes.iter().enumerate() {
         let Some(a) = alimentos.iter().find(|a| a.id == ing.alimento_id) else {
@@ -193,6 +196,9 @@ pub fn calcular(r: &Receita, alimentos: &[Alimento]) -> Resultado {
                 peso_cru = None;
             }
             _ => {}
+        }
+        if a.sem_tabela && !sem_tabela.contains(&a.nome) {
+            sem_tabela.push(a.nome.clone());
         }
         custo_total += custo;
         total.somar(&nut);
@@ -255,6 +261,7 @@ pub fn calcular(r: &Receita, alimentos: &[Alimento]) -> Resultado {
         nutrientes,
         ingredientes: linhas,
         avisos,
+        sem_tabela,
     }
 }
 
@@ -273,6 +280,7 @@ mod testes {
             nutrientes: Nutrientes { energia_kcal: 360.0, carboidratos_g: 75.0, proteinas_g: 10.0, sodio_mg: 2.0, ..Default::default() },
             gramas_por_unidade: None,
             obs: String::new(),
+            sem_tabela: false,
         }
     }
     fn leite() -> Alimento {
@@ -286,6 +294,7 @@ mod testes {
             nutrientes: Nutrientes { energia_kcal: 120.0, proteinas_g: 6.0, sodio_mg: 100.0, ..Default::default() },
             gramas_por_unidade: Some(1.03),
             obs: String::new(),
+            sem_tabela: false,
         }
     }
     fn ovo(peso: Option<f64>) -> Alimento {
@@ -299,6 +308,7 @@ mod testes {
             nutrientes: Nutrientes { energia_kcal: 70.0, proteinas_g: 6.0, ..Default::default() },
             gramas_por_unidade: peso,
             obs: String::new(),
+            sem_tabela: false,
         }
     }
     fn receita(ings: Vec<Ingrediente>) -> Receita {

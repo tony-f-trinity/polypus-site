@@ -7,21 +7,24 @@
 //! ```text
 //! Antecedência (dias);7
 //!
-//! Produto;Preço;Embalagem;Unidade;Por uso;Vezes;Período;Aberto em
-//! Shampoo;32,90;400;ml;8;4;semana;10/10/2026
+//! Produto;Preço;Embalagem;Unidade;Por uso;Vezes;Período;Aberto em;Categoria
+//! Shampoo;32,90;400;ml;8;4;semana;10/10/2026;Cuidados pessoais
+//! Refil do filtro de água;89,90;1;un;1;2;ano;01/10/2026;Casa e manutenção
 //! ```
 //!
 //! Na importação o formato é detectado sozinho. No CSV a linha da antecedência e o cabeçalho
 //! são opcionais; unidade vazia vira ml, período vazio vira dia e data vazia quer dizer que a
-//! embalagem ainda não foi aberta. Também aceita vírgula ou tabulação como separador.
+//! embalagem ainda não foi aberta; sem a coluna Categoria (planilhas antigas, só de
+//! cosméticos), o produto entra em "Cuidados pessoais". Também aceita vírgula ou tabulação
+//! como separador.
 
-use crate::calculo::{Periodo, Unidade, MAX_VEZES};
+use crate::calculo::{Categoria, Periodo, Unidade, MAX_VEZES};
 use crate::formato;
 use crate::{Dados, Produto, VERSAO_FORMATO};
 
 pub const MARCA: &str = "polypus-cosmeticos";
 const MAX_PRODUTOS: usize = 5000;
-const NAO_E_LISTA: &str = "Este arquivo não é uma lista da calculadora de cosméticos.";
+const NAO_E_LISTA: &str = "Este arquivo não é uma lista da calculadora de consumo de produtos.";
 
 // ---------- Exportar ----------
 
@@ -44,11 +47,11 @@ fn celula(texto: &str) -> String {
 pub fn para_csv(dados: &Dados) -> String {
     let mut s = String::from("\u{feff}");
     s += &format!("Antecedência (dias);{}\r\n\r\n", dados.antecedencia);
-    s += "Produto;Preço;Embalagem;Unidade;Por uso;Vezes;Período;Aberto em\r\n";
+    s += "Produto;Preço;Embalagem;Unidade;Por uso;Vezes;Período;Aberto em;Categoria\r\n";
     for p in &dados.produtos {
         let aberto = formato::ler_data(&p.aberto).map(formato::data_br).unwrap_or_default();
         s += &format!(
-            "{};{};{};{};{};{};{};{}\r\n",
+            "{};{};{};{};{};{};{};{};{}\r\n",
             celula(&p.nome),
             formato::campo(p.preco),
             formato::quantidade(p.embalagem),
@@ -56,7 +59,8 @@ pub fn para_csv(dados: &Dados) -> String {
             formato::quantidade(p.por_uso),
             p.vezes,
             p.periodo.nome(),
-            aberto
+            aberto,
+            p.categoria.nome()
         );
     }
     s
@@ -88,7 +92,7 @@ fn ler_json(texto: &str) -> Result<Dados, String> {
     }
     let dados: Dados = serde_json::from_value(valor).map_err(|e| format!("A lista no arquivo tem dados inválidos ({e})."))?;
     if dados.versao > VERSAO_FORMATO {
-        return Err("Este arquivo foi feito por uma versão mais nova da calculadora de cosméticos.".into());
+        return Err("Este arquivo foi feito por uma versão mais nova da calculadora de consumo de produtos.".into());
     }
     Ok(dados)
 }
@@ -172,7 +176,7 @@ fn ler_csv(texto: &str) -> Result<(Dados, bool), String> {
         let embalagem = qtd(2, "a embalagem")?;
         let unidade = match get(3) {
             "" => Unidade::Ml,
-            t => Unidade::ler(t).ok_or_else(|| format!("Linha {n}: a unidade \"{t}\" deve ser ml, g ou un."))?,
+            t => Unidade::ler(t).ok_or_else(|| format!("Linha {n}: a unidade \"{t}\" deve ser ml, g, un ou m."))?,
         };
         let por_uso = qtd(4, "a quantidade por uso")?;
         let vezes = match get(5) {
@@ -185,17 +189,24 @@ fn ler_csv(texto: &str) -> Result<(Dados, bool), String> {
         };
         let periodo = match get(6) {
             "" => Periodo::Dia,
-            t => Periodo::ler(t).ok_or_else(|| format!("Linha {n}: o período \"{t}\" deve ser dia, semana ou mês."))?,
+            t => Periodo::ler(t).ok_or_else(|| format!("Linha {n}: o período \"{t}\" deve ser dia, semana, mês ou ano."))?,
         };
         let aberto = match get(7) {
             "" => String::new(),
             t => formato::data_iso(formato::ler_data(t).ok_or_else(|| format!("Linha {n}: a data \"{t}\" não é válida (use dd/mm/aaaa)."))?),
         };
+        let categoria = match get(8) {
+            "" => Categoria::Pessoal,
+            t => Categoria::ler(t).ok_or_else(|| {
+                let nomes: Vec<&str> = Categoria::TODAS.iter().map(|c| c.nome()).collect();
+                format!("Linha {n}: a categoria \"{t}\" não existe. Use uma destas: {}.", nomes.join(", "))
+            })?,
+        };
         let nome = get(0).trim_start_matches('\'').to_string();
-        dados.produtos.push(Produto { id: 0, nome, preco, embalagem, unidade, por_uso, vezes, periodo, aberto });
+        dados.produtos.push(Produto { id: 0, nome, categoria, preco, embalagem, unidade, por_uso, vezes, periodo, aberto });
     }
     if dados.produtos.is_empty() {
-        return Err("Não encontrei produtos no arquivo. Use as colunas Produto; Preço; Embalagem; Unidade; Por uso; Vezes; Período; Aberto em.".into());
+        return Err("Não encontrei produtos no arquivo. Use as colunas Produto; Preço; Embalagem; Unidade; Por uso; Vezes; Período; Aberto em; Categoria.".into());
     }
     Ok((dados, viu_antecedencia))
 }
@@ -234,12 +245,17 @@ mod testes {
         let p = &d.produtos[0];
         assert_eq!((p.preco, p.embalagem, p.unidade, p.por_uso, p.vezes, p.periodo), (450, 90_000, Unidade::G, 1500, 2, Periodo::Dia));
         assert_eq!(p.aberto, "");
+        assert_eq!(p.categoria, Categoria::Pessoal); // planilha antiga, sem a coluna
+        let (d, _) = ler("Produto;Preço;Embalagem;Unidade;Por uso;Vezes;Período;Aberto em;Categoria\nFio dental;12,90;50;metros;0,4;1;dia;;higiene\nFiltro;89,90;1;un;1;2;anual;;Casa e manutenção\n").unwrap();
+        assert_eq!((d.produtos[0].unidade, d.produtos[0].categoria), (Unidade::M, Categoria::Pessoal));
+        assert_eq!((d.produtos[1].periodo, d.produtos[1].categoria), (Periodo::Ano, Categoria::Casa));
     }
 
     #[test]
     fn erros_com_numero_da_linha() {
-        assert_eq!(ler("A;10;100;litro").unwrap_err(), "Linha 1: a unidade \"litro\" deve ser ml, g ou un.");
-        assert_eq!(ler("A;10;100;ml;1;2;ano").unwrap_err(), "Linha 1: o período \"ano\" deve ser dia, semana ou mês.");
+        assert_eq!(ler("A;10;100;litro").unwrap_err(), "Linha 1: a unidade \"litro\" deve ser ml, g, un ou m.");
+        assert_eq!(ler("A;10;100;ml;1;2;década").unwrap_err(), "Linha 1: o período \"década\" deve ser dia, semana, mês ou ano.");
+        assert!(ler("A;10;100;ml;1;2;dia;;Comida").unwrap_err().starts_with("Linha 1: a categoria \"Comida\" não existe. Use uma destas: Cuidados pessoais, Limpeza,"));
         assert_eq!(ler("Produto\nA;10;100;ml;1;2;dia;31/02/2026").unwrap_err(), "Linha 2: a data \"31/02/2026\" não é válida (use dd/mm/aaaa).");
         assert_eq!(ler("A;dez").unwrap_err(), "Linha 1: o preço \"dez\" não é um valor válido.");
     }

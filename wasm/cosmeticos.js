@@ -33,6 +33,15 @@ function addHeapObject(obj) {
     return idx;
 }
 
+let cachedDataViewMemory0 = null;
+
+function getDataViewMemory0() {
+    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
+        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
+    }
+    return cachedDataViewMemory0;
+}
+
 let WASM_VECTOR_LEN = 0;
 
 const cachedTextEncoder = (typeof TextEncoder !== 'undefined' ? new TextEncoder('utf-8') : { encode: () => { throw Error('TextEncoder not available') } } );
@@ -89,15 +98,6 @@ function passStringToWasm0(arg, malloc, realloc) {
     return ptr;
 }
 
-let cachedDataViewMemory0 = null;
-
-function getDataViewMemory0() {
-    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
-        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
-    }
-    return cachedDataViewMemory0;
-}
-
 function getObject(idx) { return heap[idx]; }
 
 function dropObject(idx) {
@@ -115,9 +115,7 @@ function takeObject(idx) {
 const NecessaireFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_necessaire_free(ptr >>> 0, 1));
-/**
- * Os cosméticos de uma pessoa.
- */
+
 export class Necessaire {
 
     static __wrap(ptr) {
@@ -140,6 +138,26 @@ export class Necessaire {
         wasm.__wbg_necessaire_free(ptr, 0);
     }
     /**
+     * Opções do seletor de categoria (JSON `[{chave, nome}]`).
+     * @returns {string}
+     */
+    categorias() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.necessaire_categorias(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @returns {number}
      */
     antecedencia() {
@@ -152,7 +170,7 @@ export class Necessaire {
      * @param {string} hoje
      */
     comprei_novo(id, hoje) {
-        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_comprei_novo(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -161,7 +179,7 @@ export class Necessaire {
      * @param {string} nome
      */
     definir_nome(id, nome) {
-        const ptr0 = passStringToWasm0(nome, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(nome, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_nome(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -182,7 +200,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -190,7 +208,7 @@ export class Necessaire {
      * @param {string} texto
      */
     definir_preco(id, texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_preco(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -199,7 +217,7 @@ export class Necessaire {
      * @param {string} texto
      */
     definir_vezes(id, texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_vezes(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -209,7 +227,7 @@ export class Necessaire {
      * @param {string} texto
      */
     definir_aberto(id, texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_aberto(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -225,7 +243,7 @@ export class Necessaire {
      * @param {string} chave
      */
     definir_periodo(id, chave) {
-        const ptr0 = passStringToWasm0(chave, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(chave, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_periodo(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -234,7 +252,7 @@ export class Necessaire {
      * @param {string} texto
      */
     definir_por_uso(id, texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_por_uso(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -243,16 +261,25 @@ export class Necessaire {
      * @param {string} chave
      */
     definir_unidade(id, chave) {
-        const ptr0 = passStringToWasm0(chave, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(chave, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_unidade(this.__wbg_ptr, id, ptr0, len0);
+    }
+    /**
+     * @param {number} id
+     * @param {string} chave
+     */
+    definir_categoria(id, chave) {
+        const ptr0 = passStringToWasm0(chave, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.necessaire_definir_categoria(this.__wbg_ptr, id, ptr0, len0);
     }
     /**
      * @param {number} id
      * @param {string} texto
      */
     definir_embalagem(id, texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_embalagem(this.__wbg_ptr, id, ptr0, len0);
     }
@@ -260,7 +287,7 @@ export class Necessaire {
      * @param {string} hoje
      */
     restaurar_exemplo(hoje) {
-        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_restaurar_exemplo(this.__wbg_ptr, ptr0, len0);
     }
@@ -268,7 +295,7 @@ export class Necessaire {
      * @param {string} texto
      */
     definir_antecedencia(texto) {
-        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         wasm.necessaire_definir_antecedencia(this.__wbg_ptr, ptr0, len0);
     }
@@ -299,7 +326,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
         }
     }
     limpar() {
@@ -322,7 +349,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -331,7 +358,7 @@ export class Necessaire {
      * @returns {Necessaire}
      */
     static exemplo(hoje) {
-        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.necessaire_exemplo(ptr0, len0);
         return Necessaire.__wrap(ret);
@@ -350,7 +377,7 @@ export class Necessaire {
     static carregar(texto) {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
             const len0 = WASM_VECTOR_LEN;
             wasm.necessaire_carregar(retptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -381,7 +408,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -393,7 +420,7 @@ export class Necessaire {
     importar(texto) {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+            const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
             const len0 = WASM_VECTOR_LEN;
             wasm.necessaire_importar(retptr, this.__wbg_ptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -424,7 +451,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -444,7 +471,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -464,7 +491,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export_0(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -473,7 +500,7 @@ export class Necessaire {
      * @returns {number}
      */
     adicionar(hoje) {
-        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.necessaire_adicionar(this.__wbg_ptr, ptr0, len0);
         return ret >>> 0;
@@ -488,7 +515,7 @@ export class Necessaire {
         let deferred2_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+            const ptr0 = passStringToWasm0(hoje, wasm.__wbindgen_export_1, wasm.__wbindgen_export_2);
             const len0 = WASM_VECTOR_LEN;
             wasm.necessaire_resultado(retptr, this.__wbg_ptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -498,7 +525,7 @@ export class Necessaire {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export_2(deferred2_0, deferred2_1, 1);
+            wasm.__wbindgen_export_0(deferred2_0, deferred2_1, 1);
         }
     }
 }

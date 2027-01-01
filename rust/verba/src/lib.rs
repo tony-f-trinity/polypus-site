@@ -1,4 +1,4 @@
-//! Polypus · Distribuidor de verba por prioridade — núcleo em Rust, compilado para WebAssembly.
+//! Polypus · Hit Delights (distribuidor de verba por prioridade) — núcleo em Rust, compilado para WebAssembly.
 //!
 //! Toda a regra mora aqui: a lista de produtos, a leitura e a formatação de valores em reais,
 //! o algoritmo de distribuição, as travas e o resumo que a tela mostra (já com os textos
@@ -109,7 +109,7 @@ pub struct Projeto {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Dados {
-    /// Marca que identifica o arquivo como uma lista do Distribuidor de verba.
+    /// Marca que identifica o arquivo como uma lista do Hit Delights.
     #[serde(default)]
     pub formato: String,
     #[serde(default)]
@@ -180,14 +180,14 @@ fn exemplo_dados() -> Dados {
         versao: VERSAO_FORMATO,
         verba: 250000,
         produtos: vec![
-            com("casa", p("Aluguel", 120000, 5, "casa, contas fixas")),
-            com("lampada", p("Conta de luz", 18000, 5, "casa, contas fixas")),
-            com("carrinho", p("Mercado do mês", 65000, 4, "casa")),
-            com("remedio", p("Farmácia", 9000, 4, "saúde")),
-            com("wifi", p("Internet", 11000, 3, "casa, contas fixas")),
+            com("celular", p("Celular novo", 120000, 5, "pessoal, trabalho")),
+            com("oculos", p("Óculos de grau", 18000, 5, "saúde")),
+            com("mesa", p("Cadeira de escritório", 65000, 4, "casa, trabalho")),
+            com("remedio", p("Kit de primeiros socorros", 9000, 4, "casa, saúde")),
+            com("mochila", p("Mochila para o notebook", 11000, 3, "trabalho")),
             com("tenis", p("Tênis de corrida", 42000, 2, "saúde, pessoal")),
             com("fone", p("Fone de ouvido", 25000, 2, "pessoal")),
-            com("tv", p("Assinatura de streaming", 5590, 1, "lazer, contas fixas")),
+            com("jogo", p("Jogo de videogame", 5590, 1, "lazer")),
             com("aviao", p("Viagem de fim de ano", 180000, 0, "lazer")),
             com("piso", r("Piso do banheiro", 32000, 4, "casa")),
             com("ferramentas", r("Mão de obra", 45000, 5, "casa")),
@@ -196,7 +196,7 @@ fn exemplo_dados() -> Dados {
         projetos: vec![Projeto { id: 1, nome: "Reforma do banheiro".into(), prioridade: 3, travado: None }],
         cores_tags: vec![
             CorTag { tag: "casa".into(), cor: "azul".into() },
-            CorTag { tag: "contas fixas".into(), cor: "cinza".into() },
+            CorTag { tag: "trabalho".into(), cor: "cinza".into() },
             CorTag { tag: "saúde".into(), cor: "verde".into() },
             CorTag { tag: "lazer".into(), cor: "laranja".into() },
             CorTag { tag: "pessoal".into(), cor: "roxo".into() },
@@ -392,6 +392,20 @@ impl Distribuidor {
         self.dados.verba = formato::ler_centavos(texto);
     }
 
+    /// Soma (ou tira, se negativo) centavos à verba; usado pelo Caminho das finanças para levar a
+    /// sobra do período. Em f64 para o JavaScript passar um número comum, não BigInt.
+    pub fn somar_verba(&mut self, centavos: f64) {
+        if centavos.is_finite() {
+            let c = centavos.round() as i64;
+            self.dados.verba = (self.dados.verba + c).clamp(0, formato::LIMITE);
+        }
+    }
+
+    /// A verba em centavos (f64 para o JavaScript).
+    pub fn verba_centavos(&self) -> f64 {
+        self.dados.verba as f64
+    }
+
     // ---------- Produtos ----------
 
     /// Pesos de cada prioridade, da maior para a menor (JSON `[{prioridade, peso}]`).
@@ -430,6 +444,45 @@ impl Distribuidor {
         let id = self.dados.produtos.iter().map(|p| p.id).max().unwrap_or(0) + 1;
         self.dados.produtos.push(Produto { id, prioridade: PRIORIDADE_NOVO, ..Default::default() });
         id
+    }
+
+    /// Produto novo num lugar escolhido da lista. Com `alvo` (um produto), entra logo depois
+    /// dele (ou antes, com `depois` falso), no mesmo projeto. Sem `alvo` (0), entra no fim do
+    /// projeto `projeto` (0 = avulsos). Devolve o id.
+    pub fn adicionar_em(&mut self, alvo: u32, depois: bool, projeto: u32) -> u32 {
+        let id = self.adicionar();
+        let projeto = self.dados.produtos.iter().find(|p| p.id == alvo).map(|p| p.projeto.unwrap_or(0)).unwrap_or(projeto);
+        if alvo != 0 && self.dados.produtos.iter().any(|p| p.id == alvo) {
+            self.mover(id, alvo, depois, projeto);
+        } else {
+            let ultimo = self.ultimo_do_grupo(self.projeto_valido(projeto), id);
+            self.mover(id, ultimo, true, projeto);
+        }
+        id
+    }
+
+    /// Leva vários produtos (`ids` em JSON, ex.: `[3,5]`) para o fim do projeto `projeto`
+    /// (0 = avulsos), na ordem em que estão na lista. Com `copiar`, os originais ficam onde
+    /// estão e entram cópias, sem o mínimo travado (senão o mesmo dinheiro ficaria preso duas
+    /// vezes). Devolve os ids que ficaram no destino (JSON).
+    pub fn levar(&mut self, ids: &str, projeto: u32, copiar: bool) -> String {
+        json(&self.levar_ids(&ler_ids(ids), projeto, copiar))
+    }
+
+    /// Projeto novo com os produtos escolhidos (recortados ou duplicados, como em `levar`). O
+    /// projeto começa com a maior prioridade entre eles. Devolve o id do projeto.
+    pub fn projeto_com(&mut self, ids: &str, nome: &str, copiar: bool) -> u32 {
+        let ids = ler_ids(ids);
+        let prioridade = self.dados.produtos.iter().filter(|p| ids.contains(&p.id)).map(|p| p.prioridade).max();
+        let j = self.adicionar_projeto();
+        if let Some(pj) = self.projeto(j) {
+            pj.nome = nome.trim().to_string();
+            if let Some(pr) = prioridade {
+                pj.prioridade = pr;
+            }
+        }
+        self.levar_ids(&ids, j, copiar);
+        j
     }
 
     pub fn remover(&mut self, id: u32) {
@@ -708,7 +761,50 @@ fn item(p: &Produto) -> Item {
     Item { preco: p.preco, prioridade: p.prioridade, minimo: p.travado }
 }
 
+/// `[3,5]` → ids; texto inválido vira lista vazia.
+fn ler_ids(texto: &str) -> Vec<u32> {
+    serde_json::from_str::<Vec<u32>>(texto).unwrap_or_default()
+}
+
 impl Distribuidor {
+    fn projeto_valido(&self, projeto: u32) -> Option<u32> {
+        Some(projeto).filter(|j| self.dados.projetos.iter().any(|x| x.id == *j))
+    }
+
+    /// Id do último produto do grupo (projeto ou avulsos), sem contar `exceto`; 0 se vazio.
+    fn ultimo_do_grupo(&self, grupo: Option<u32>, exceto: u32) -> u32 {
+        self.dados.produtos.iter().rev().find(|p| p.projeto == grupo && p.id != exceto).map(|p| p.id).unwrap_or(0)
+    }
+
+    fn levar_ids(&mut self, ids: &[u32], projeto: u32, copiar: bool) -> Vec<u32> {
+        let destino = self.projeto_valido(projeto);
+        let escolhidos: Vec<Produto> = self.dados.produtos.iter().filter(|p| ids.contains(&p.id)).cloned().collect();
+        if escolhidos.is_empty() {
+            return Vec::new();
+        }
+        let mut prox = self.dados.produtos.iter().map(|p| p.id).max().unwrap_or(0) + 1;
+        let novos: Vec<Produto> = escolhidos
+            .into_iter()
+            .map(|p| {
+                if copiar {
+                    let c = Produto { id: prox, projeto: destino, travado: None, ..p };
+                    prox += 1;
+                    c
+                } else {
+                    Produto { projeto: destino, ..p }
+                }
+            })
+            .collect();
+        if !copiar {
+            self.dados.produtos.retain(|p| !ids.contains(&p.id));
+        }
+        // entram depois do último produto do destino (ou no fim da lista)
+        let pos = self.dados.produtos.iter().rposition(|p| p.projeto == destino).map(|k| k + 1).unwrap_or(self.dados.produtos.len());
+        let saida: Vec<u32> = novos.iter().map(|p| p.id).collect();
+        self.dados.produtos.splice(pos..pos, novos);
+        saida
+    }
+
     fn importar_texto(&self, texto: &str) -> Result<Distribuidor, String> {
         let (mut dados, tem_verba) = arquivo::ler_com_verba(texto)?;
         if !tem_verba {
@@ -1022,7 +1118,7 @@ mod testes {
     #[test]
     fn minimo_nao_cai_com_prioridade_ou_verba() {
         let mut d = Distribuidor::exemplo();
-        d.alternar_trava(1); // Aluguel
+        d.alternar_trava(1); // Celular novo
         let minimo = d.dados.produtos[0].travado.unwrap();
         let valor = |d: &Distribuidor| d.alocacao().into_iter().find(|(i, _)| *i == 1).unwrap().1;
         d.definir_prioridade(1, 0);
@@ -1060,10 +1156,10 @@ mod testes {
         assert_eq!(d.dados.produtos[5].tags, ["Saúde", "pessoal"]);
         let tags: Vec<serde_json::Value> = serde_json::from_str(&d.tags()).unwrap();
         let nomes: Vec<&str> = tags.iter().map(|t| t["tag"].as_str().unwrap()).collect();
-        assert_eq!(nomes, ["casa", "contas fixas", "lazer", "pessoal", "saúde"]);
+        assert_eq!(nomes, ["casa", "lazer", "pessoal", "saúde", "trabalho"]);
         let r = d.montar_resultado();
         let casa = r.por_tag.iter().find(|g| g.tag.as_deref() == Some("casa")).unwrap();
-        assert_eq!(casa.itens.len(), 7);
+        assert_eq!(casa.itens.len(), 5);
         assert!(casa.itens.iter().any(|i| i.grupo.as_deref() == Some("Reforma do banheiro")));
         // sem tag fica no fim
         d.definir_tags(9, "");
@@ -1096,7 +1192,7 @@ mod testes {
         assert!(!d.definir_imagem(1, "icone:../x"));
         assert!(d.definir_imagem(1, ""));
         assert_eq!(d.dados.produtos[0].imagem, None);
-        // mover: Viagem (9) para antes do Aluguel (1), e para dentro do projeto
+        // mover: Viagem (9) para antes do Celular (1), e para dentro do projeto
         d.mover(9, 1, false, 0);
         assert_eq!(d.dados.produtos[0].id, 9);
         d.mover(9, 0, false, 1);
@@ -1108,7 +1204,78 @@ mod testes {
         assert_eq!(*ids("manual").last().unwrap(), 9);
         let r: serde_json::Value = serde_json::from_str(&d.resultado("nome")).unwrap();
         let p5: Vec<&str> = r["faixas"][0]["itens"].as_array().unwrap().iter().map(|i| i["nome"].as_str().unwrap()).collect();
-        assert_eq!(p5, ["Aluguel", "Conta de luz"]);
+        assert_eq!(p5, ["Celular novo", "Óculos de grau"]);
+    }
+
+    #[test]
+    fn adicionar_em_qualquer_lugar() {
+        let mut d = Distribuidor::exemplo();
+        let ids = |d: &Distribuidor| d.dados.produtos.iter().map(|p| p.id).collect::<Vec<_>>();
+        // depois do produto 2, avulso
+        let a = d.adicionar_em(2, true, 0);
+        assert_eq!(ids(&d)[..3], [1, 2, a]);
+        assert_eq!(d.dados.produtos[2].projeto, None);
+        // antes de um produto do projeto: entra no projeto
+        let dentro = d.dados.produtos.iter().find(|p| p.projeto == Some(1)).unwrap().id;
+        let b = d.adicionar_em(dentro, false, 0);
+        let k = ids(&d).iter().position(|i| *i == b).unwrap();
+        assert_eq!(ids(&d)[k + 1], dentro);
+        assert_eq!(d.dados.produtos[k].projeto, Some(1));
+        // sem alvo: fim do projeto; projeto vazio também
+        let c = d.adicionar_em(0, true, 1);
+        let ultimo_do_projeto = d.dados.produtos.iter().rev().find(|p| p.projeto == Some(1)).unwrap().id;
+        assert_eq!(c, ultimo_do_projeto);
+        let vazio = d.adicionar_projeto();
+        let e = d.adicionar_em(0, true, vazio);
+        assert_eq!(d.dados.produtos.iter().find(|p| p.id == e).unwrap().projeto, Some(vazio));
+        // fim dos avulsos: depois do último avulso, antes dos produtos de projeto que vêm depois
+        let f = d.adicionar_em(0, true, 0);
+        assert_eq!(d.dados.produtos.iter().rev().find(|p| p.projeto.is_none()).unwrap().id, f);
+    }
+
+    #[test]
+    fn levar_recortando_ou_duplicando() {
+        let mut d = Distribuidor::exemplo();
+        let total = d.dados.produtos.len();
+        d.alternar_trava(1);
+        assert!(d.dados.produtos[0].travado.is_some());
+        // recortar 1 e 3 para o projeto 1
+        let r: Vec<u32> = serde_json::from_str(&d.levar("[3,1]", 1, false)).unwrap();
+        assert_eq!(r, [1, 3]); // na ordem da lista
+        assert_eq!(d.dados.produtos.len(), total);
+        let do_projeto: Vec<u32> = d.dados.produtos.iter().filter(|p| p.projeto == Some(1)).map(|p| p.id).collect();
+        assert_eq!(&do_projeto[do_projeto.len() - 2..], [1, 3]);
+        assert!(d.dados.produtos.iter().find(|p| p.id == 1).unwrap().travado.is_some()); // recortar mantém a trava
+        // duplicar de volta para avulsos: originais ficam, cópias sem trava e com ids novos
+        let c: Vec<u32> = serde_json::from_str(&d.levar("[1]", 0, true)).unwrap();
+        assert_eq!(d.dados.produtos.len(), total + 1);
+        let copia = d.dados.produtos.iter().find(|p| p.id == c[0]).unwrap();
+        assert!(c[0] > total as u32 && copia.projeto.is_none() && copia.travado.is_none());
+        assert_eq!(copia.nome, "Celular novo");
+        assert_eq!(copia.tags, ["pessoal", "trabalho"]);
+        // projeto inexistente = avulsos; ids que não existem são ignorados
+        assert_eq!(d.levar("[999]", 0, false), "[]");
+        assert_eq!(d.levar("lixo", 0, false), "[]");
+    }
+
+    #[test]
+    fn projeto_novo_com_os_selecionados() {
+        let mut d = Distribuidor::exemplo();
+        let antes = d.dados.produtos.len();
+        // Fone (prioridade 2) e Óculos (prioridade 5), duplicados
+        let j = d.projeto_com("[7,2]", "  Presentes ", true);
+        let pj = d.dados.projetos.iter().find(|x| x.id == j).unwrap();
+        assert_eq!((pj.nome.as_str(), pj.prioridade), ("Presentes", 5));
+        assert_eq!(d.dados.produtos.len(), antes + 2);
+        let nomes: Vec<&str> = d.dados.produtos.iter().filter(|p| p.projeto == Some(j)).map(|p| p.nome.as_str()).collect();
+        assert_eq!(nomes, ["Óculos de grau", "Fone de ouvido"]);
+        // recortados: saem dos avulsos
+        let k = d.projeto_com("[2]", "Saúde", false);
+        assert_eq!(d.dados.produtos.iter().find(|p| p.id == 2).unwrap().projeto, Some(k));
+        assert_eq!(d.dados.produtos.len(), antes + 2);
+        // e a distribuição continua fechando
+        let r = d.montar_resultado();
+        assert!(!r.faixas.is_empty());
     }
 
     #[test]

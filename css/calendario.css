@@ -1,0 +1,197 @@
+/* Polypus · Calendário de compras e pagamentos — estilos só desta ferramenta (usa os tokens de css/polypus.css)
+   Computador: calendário à esquerda; períodos e dias de pagamento à direita.
+   Celular: três abas (Calendário | Períodos | Pagamentos) e a grade do mês com pontinhos. */
+:root {
+  --cl-pag: #2E7D4F;
+  --cl-compra: #A85F0C;
+  --cl-feriado: #6B4FA0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --cl-pag: #6FCB97; --cl-compra: #EDAA5A; --cl-feriado: #B9A2E6; }
+}
+:root[data-theme="dark"] { --cl-pag: #6FCB97; --cl-compra: #EDAA5A; --cl-feriado: #B9A2E6; }
+
+.bt-leve { font: inherit; font-size: 13px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 12px; min-height: 44px; cursor: pointer; }
+.bt-leve:hover { border-color: var(--ink); }
+.cl-carregando, .cl-erro-geral { border: 1.5px dashed var(--line); padding: 28px 24px; color: var(--muted); }
+.cl-erro-geral { border-color: var(--red); color: var(--ink); }
+.cl-dica, .cl-nota { margin: 0; font-size: 0.85rem; color: var(--muted); max-width: 70ch; line-height: 1.55; }
+.cl-vazio { margin: 0; color: var(--muted); padding: 8px 0; list-style: none; }
+.cl-rotulo { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Pagamentos no topo, o calendário na largura toda e as tabelas embaixo (tela inteira ou lado a lado) */
+.cl-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "pag pag" "cal cal" "opc opc" "dia per"; gap: 28px 40px; align-items: start; }
+.cl-colunas[data-tabelas="inteira"] { grid-template-areas: "pag pag" "cal cal" "opc opc" "dia dia" "per per"; }
+.cl-painel { display: flex; flex-direction: column; gap: 18px; min-width: 0; border-top: 2px solid var(--ink); padding-top: 20px; }
+.cl-painel h2 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
+.cl-painel-calendario { grid-area: cal; }
+.cl-painel-periodos { grid-area: per; }
+.cl-painel-pagamentos { grid-area: pag; }
+.cl-painel-dia { grid-area: dia; }
+.cl-tabelas-opcao { grid-area: opc; display: flex; align-items: center; gap: 12px; margin-bottom: -12px; }
+.cl-seg { display: flex; border: 2px solid var(--ink); }
+.cl-seg button { font: inherit; font-size: 14px; min-height: 40px; padding: 6px 14px; background: transparent; color: var(--ink); border: 0; cursor: pointer; }
+.cl-seg button + button { border-left: 2px solid var(--ink); }
+.cl-seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.cl-seg button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.cl-pag-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* Cada dia de pagamento ocupa a largura toda, com os campos lado a lado */
+.cl-painel-pagamentos .cl-lista { display: flex; flex-direction: column; gap: 12px; }
+.cl-painel-pagamentos .cl-pagamento-grade { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; }
+.cl-painel-pagamentos .cl-campo-largo { grid-column: auto; }
+.cl-painel-pagamentos .cl-pagamento-desc { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+.cl-rascunho { border: 2px solid var(--ink); border-left: 6px solid var(--cl-pag); background: var(--surface); }
+.cl-rascunho-titulo { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.cl-rascunho-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-novo[hidden] { display: none; }
+.cl-novo-erro { margin: 0; color: var(--red); font-size: 0.9rem; }
+.cl-novo-erro[hidden] { display: none; }
+.cl-novo-ok { animation: cl-ok 1.6s ease-out; }
+@keyframes cl-ok { from { background: color-mix(in srgb, var(--cl-pag) 22%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .cl-novo-ok { animation: none; } }
+.cl-como { padding: 14px 16px; border: 1.5px dashed var(--line); font-size: 14px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; }
+.cl-como p { margin: 0; }
+.cl-como ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- Mês ---------- */
+.cl-mes-topo { display: flex; align-items: center; gap: 8px; }
+.cl-mes-topo h2 { flex: 1; text-align: center; font-size: 1.5rem; }
+.cl-seta { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); cursor: pointer; padding: 0; }
+.cl-seta svg { width: 20px; height: 20px; }
+.cl-seta:hover { background: var(--ink); color: var(--bg); }
+.cl-hoje[hidden] { display: none; }
+
+.cl-legenda { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.cl-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.cl-legenda span::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--cl-pag); }
+.cl-legenda [data-tipo="compra"]::before { background: var(--cl-compra); }
+.cl-legenda [data-tipo="atrasada"]::before { background: var(--red); }
+.cl-legenda [data-tipo="feriado"]::before { background: transparent; border: 2px solid var(--cl-feriado); border-radius: 2px; }
+
+.cl-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.cl-semana { background: var(--bg); padding: 6px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: center; }
+.cl-dia { font: inherit; color: var(--ink); background: var(--bg); border: 0; padding: 6px; min-height: 92px; min-width: 0; cursor: pointer; text-align: left;
+  display: flex; flex-direction: column; align-items: stretch; gap: 3px; position: relative; }
+.cl-dia:hover { background: var(--surface); }
+.cl-dia:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; z-index: 1; }
+.cl-dia[data-fds] { background: color-mix(in srgb, var(--surface) 45%, var(--bg)); }
+.cl-dia[data-fora] { color: var(--muted); opacity: 0.55; }
+.cl-dia[data-feriado="nacional"] .cl-num { color: var(--cl-feriado); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.cl-dia[data-feriado="facultativo"] .cl-num { color: var(--cl-feriado); }
+.cl-dia[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.cl-num { font-size: 14px; font-variant-numeric: tabular-nums; line-height: 1; width: 26px; height: 26px; display: grid; place-items: center; }
+.cl-dia[data-hoje] .cl-num { background: var(--red); color: var(--on-red); border-radius: 50%; text-decoration: none; }
+.cl-marcas { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-marca { font-size: 11px; line-height: 1.25; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--cl-pag); background: color-mix(in srgb, var(--cl-pag) 14%, transparent); }
+.cl-marca[data-tipo="compra"] { border-left-color: var(--cl-compra); background: color-mix(in srgb, var(--cl-compra) 14%, transparent); }
+.cl-marca[data-tipo="atrasada"] { border-left-color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.cl-mais { font-size: 11px; color: var(--muted); padding-left: 4px; }
+.cl-pontos { display: none; }
+
+.cl-aviso { margin: 0; padding: 10px 12px; border-left: 4px solid var(--cl-compra); background: var(--surface); font-size: 0.9rem; }
+.cl-aviso[hidden] { display: none; }
+
+.cl-totais { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.cl-total { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--bg); border-top: 4px solid var(--cl-pag); min-width: 0; }
+.cl-total[data-tipo="compra"] { border-top-color: var(--cl-compra); }
+.cl-total[data-tipo="sobra"] { border-top-color: var(--ink); }
+.cl-total[data-tipo="negativo"] { border-top-color: var(--red); }
+.cl-total[data-tipo="negativo"] .cl-total-valor { color: var(--red); }
+.cl-total-valor { font-size: 1.25rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cl-total-detalhe { font-size: 12px; color: var(--muted); }
+
+.cl-dia-caixa { display: flex; flex-direction: column; gap: 8px; }
+.cl-dia-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cl-dia-topo h3 { margin: 0; font-size: 1.15rem; }
+.cl-dia-topo .bt-leve[hidden] { display: none; }
+.cl-eventos { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.cl-evento { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 10px 0 10px 12px; border-top: 1px solid var(--line); border-left: 4px solid var(--cl-pag); }
+.cl-evento[data-tipo="compra"] { border-left-color: var(--cl-compra); }
+.cl-evento[data-tipo="atrasada"] { border-left-color: var(--red); }
+.cl-evento[data-tipo="feriado"] { border-left-color: var(--cl-feriado); grid-template-columns: minmax(0, 1fr); }
+.cl-evento div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-evento strong { font-weight: 500; overflow-wrap: anywhere; }
+.cl-evento small { font-size: 0.82rem; color: var(--muted); }
+.cl-evento-data { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-evento-valor { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- Períodos ---------- */
+.cl-periodos { display: flex; flex-direction: column; gap: 12px; }
+.cl-periodo { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1.5px solid var(--line); }
+.cl-periodo[data-atual] { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--red); }
+.cl-periodo-topo { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.cl-periodo-topo div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-periodo h3 { margin: 0; font-size: 1.05rem; }
+.cl-periodo-topo small { color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.cl-selo { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; background: var(--red); color: var(--on-red); white-space: nowrap; }
+.cl-periodo-nums { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cl-periodo-nums div { min-width: 0; }
+.cl-periodo-nums dt { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.cl-periodo-nums dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cl-periodo-nums [data-negativo] dd { color: var(--red); }
+.cl-periodo-lista { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; font-size: 0.9rem; }
+.cl-periodo-lista li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.cl-periodo-lista li span:first-child { color: var(--muted); }
+.cl-periodo-lista li[data-atrasada] em { color: var(--red); font-style: normal; }
+
+/* ---------- Dias de pagamento ---------- */
+.cl-lista { display: flex; flex-direction: column; gap: 12px; }
+.cl-pagamento { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1.5px solid var(--line); border-left: 4px solid var(--cl-pag); }
+.cl-pagamento-topo { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.cl-pagamento-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.cl-campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cl-campo-largo { grid-column: 1 / -1; }
+.cl-painel input:not([type=checkbox]), .cl-painel select {
+  font: inherit; font-size: 16px; padding: 10px 12px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 0; min-width: 0; width: 100%;
+}
+.cl-painel input:focus-visible, .cl-painel select:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.cl-nome { font-size: 1.05rem; }
+.cl-check { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; min-height: 44px; cursor: pointer; }
+.cl-check input { width: 20px; height: 20px; accent-color: var(--red); margin: 0; flex: none; }
+.cl-pagamento-desc { margin: 0; font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.cl-pagamento-desc strong { font-weight: 500; color: var(--ink); }
+.cl-del { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+.cl-del svg { width: 18px; height: 18px; }
+.cl-del:hover { border-color: var(--line); color: var(--red); }
+.cl-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Abas (só no celular e no tablet) ---------- */
+.cl-guias { display: none; }
+@media (max-width: 1000px) {
+  .cl-colunas, .cl-colunas[data-tabelas="inteira"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pag" "cal" "opc" "dia" "per"; }
+  .cl-tabelas-opcao { display: none; }
+}
+@media (max-width: 760px) {
+  .cl-guias { position: sticky; top: 0; z-index: 15; display: flex; gap: 4px; background: var(--bg); border-bottom: 2px solid var(--ink); padding-top: 8px; margin-bottom: 4px; }
+  .cl-guia { flex: 1; font: inherit; font-size: 15px; color: var(--ink); background: transparent; border: 0; padding: 12px 6px; min-height: 48px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  .cl-guia[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+  .cl-guia:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+  .cl-guia-n { font-size: 12px; padding: 1px 6px; border: 1px solid currentColor; font-variant-numeric: tabular-nums; }
+  .cl-guia-n:empty { display: none; }
+  .cl-colunas:not([data-aba="calendario"]) > .cl-painel-calendario,
+  .cl-colunas:not([data-aba="periodos"]) > .cl-painel-periodos,
+  .cl-colunas:not([data-aba="pagamentos"]) > .cl-painel-pagamentos,
+  .cl-colunas:not([data-aba="calendario"]) > .cl-painel-dia { display: none; }
+  .cl-painel-dia { border-top: 0; padding-top: 0; }
+  .cl-painel { border-top: 0; padding-top: 12px; }
+  .cl-painel-periodos > h2, .cl-painel-pagamentos > h2 { display: none; }
+
+  /* grade compacta: número e pontinhos; os nomes ficam na lista do dia */
+  .cl-dia { min-height: 52px; padding: 4px 2px; align-items: center; }
+  .cl-marcas { display: none; }
+  .cl-pontos { display: flex; gap: 3px; justify-content: center; min-height: 7px; }
+  .cl-pontos i { width: 7px; height: 7px; border-radius: 50%; background: var(--cl-pag); }
+  .cl-pontos i[data-tipo="compra"] { background: var(--cl-compra); }
+  .cl-pontos i[data-tipo="atrasada"] { background: var(--red); }
+  .cl-semana { padding: 6px 0; }
+  .cl-mes-topo h2 { font-size: 1.25rem; }
+  .cl-total-valor { font-size: 1.1rem; }
+  .cl-totais { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cl-total[data-tipo="sobra"], .cl-total[data-tipo="negativo"] { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .cl-pagamento-grade { grid-template-columns: minmax(0, 1fr); }
+  .cl-evento { grid-template-columns: minmax(0, 1fr) auto; }
+  .cl-evento-data { grid-column: 1 / -1; }
+}

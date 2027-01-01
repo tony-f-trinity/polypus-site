@@ -1,19 +1,21 @@
-/* Polypus · Distribuidor de verba — tela da ferramenta.
+/* Polypus · Hit Delights — tela da ferramenta.
    A lista, a leitura dos valores, o algoritmo, as travas, as tags e as cores, a ordem, as
    imagens, o CSV e os textos do resultado ficam no núcleo em Rust (rust/verba, compilado para
    wasm/). Este arquivo só desenha a tela e guarda a lista (em CSV, o único formato da
    ferramenta) no localStorage. Os cliparts ficam em verba-icones.js. */
 import init, { Distribuidor } from '../wasm/verba.js';
-import { ICONES, svgIcone, sugerirIcones, buscarIcones } from './verba-icones.js';
+import { ICONES, GRUPOS, svgIcone, sugerirIcones, buscarIcones } from './verba-icones.js';
 
 const CHAVE = 'pp-verba-v1';           // a lista, em CSV (versões antigas guardavam JSON aqui)
-const CHAVE_TELA = 'pp-verba-tela';    // preferências da tela: visão, ordem, agrupar
+const CHAVE_TELA = 'pp-verba-tela';    // preferências da tela: aba, visão, ordem, agrupar, lista ou blocos
 const raiz = document.getElementById('vb-app');
 let d;
 // filtro da lista: tag (chave normalizada) e texto de busca
 const filtro = { tag: null, texto: '' };
+// Seleção de produtos para mover/duplicar em lote
+const selecao = { ativa: false, ids: new Set() };
 // preferências da tela (não vão para o CSV)
-const tela = { visao: 'prioridade', ordem: 'manual', agrupar: false };
+const tela = { visao: 'prioridade', ordem: 'manual', agrupar: true, aba: 'lista', exibir: 'lista', v: 2 };
 // cor de cada tag (chave normalizada → nome da cor), refeito a cada mudança de tags
 let coresTags = new Map();
 
@@ -38,6 +40,10 @@ const ICONE_FECHADO = SVG('<rect x="4" y="11" width="16" height="10"/><path d="M
 const ICONE_ABERTO = SVG('<rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>');
 const ICONE_X = SVG('<path d="M6 6l12 12M18 6L6 18"/>', ' stroke-width="2.2"');
 const ICONE_ALCA = SVG('<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>');
+const ICONE_LUPA = SVG('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', ' stroke-width="2.2"');
+const ICONE_IMPORTAR = SVG('<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 19h14"/>', ' stroke-width="2.2"');
+const ICONE_SALVAR = SVG('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 19h14"/>', ' stroke-width="2.2"');
+const ICONE_MAIS = SVG('<path d="M12 5v14M5 12h14"/>', ' stroke-width="2.2"');
 const ICONE_IMAGEM = SVG('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>', ' stroke-width="1.6"');
 
 // Salvar no navegador gera o CSV inteiro (com as imagens): enquanto a pessoa digita, salva
@@ -45,7 +51,9 @@ const ICONE_IMAGEM = SVG('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><
 let timerGuardar = 0;
 function guardarJa() {
   clearTimeout(timerGuardar); timerGuardar = 0;
-  try { localStorage.setItem(CHAVE, d.exportar()); } catch (e) { /* modo privado: segue só na memória */ }
+  const texto = d.exportar();
+  try { localStorage.setItem(CHAVE, texto); } catch (e) { /* modo privado: segue só na memória */ }
+  marcarPendente(texto);
 }
 function guardar() {
   clearTimeout(timerGuardar);
@@ -83,7 +91,10 @@ function imagemEl(imagem, classe) {
   }
   return h('img', { class: classe, src: imagem, alt: '' });
 }
-const arrastavel = () => tela.ordem === 'manual' && !tela.agrupar;
+/* Arrastar sempre leva o produto para dentro de um projeto (ou para os avulsos); mudar a
+   ordem arrastando só aparece na "Ordem manual". */
+const arrastavel = () => !selecao.ativa;
+const reordenavel = () => tela.ordem === 'manual';
 
 /* ---------- Editor de tags (chips) ----------
    Cada tag vira uma etiqueta colorida com um "×"; digite e tecle Enter ou vírgula para
@@ -139,7 +150,7 @@ function editorTags(p, linha) {
 /* ---------- Lista editável ----------
    Projetos são contêineres: cada um mostra os seus produtos dentro de uma caixa; os produtos
    sem projeto aparecem depois, em "Produtos avulsos". */
-function linhaProduto(p, opcoes, projetos) {
+function linhaProduto(p, opcoes) {
   const nome = h('input', { type: 'text', class: 'vb-nome', id: `vb-nome-${p.id}`, 'aria-label': 'Nome do produto', placeholder: 'Nome do produto', autocomplete: 'off' });
   const preco = h('input', { type: 'text', class: 'vb-preco', inputmode: 'decimal', 'aria-label': 'Preço em reais', placeholder: '0,00', autocomplete: 'off' });
   const prio = h('select', { class: 'vb-prio', 'aria-label': 'Prioridade' }, opcoesPrioridade(opcoes));
@@ -152,7 +163,7 @@ function linhaProduto(p, opcoes, projetos) {
   preco.addEventListener('blur', () => { preco.value = d.preco_campo(p.id); });
   prio.addEventListener('change', () => { d.definir_prioridade(p.id, Number(prio.value)); atualizar(); });
 
-  const alca = h('button', { type: 'button', class: 'vb-alca', 'aria-label': `Mover ${p.nome || 'produto'} (setas para cima e para baixo)`, title: 'Arraste para mudar a ordem', html: ICONE_ALCA, hidden: !arrastavel() });
+  const alca = h('button', { type: 'button', class: 'vb-alca', 'aria-label': `Mover ${p.nome || 'produto'} (setas para cima e para baixo)`, title: 'Arraste para mudar a ordem ou levar para um projeto', html: ICONE_ALCA, hidden: !arrastavel() });
   alca.addEventListener('keydown', (e) => moverPeloTeclado(e, p.id));
   alca.addEventListener('pointerdown', (e) => comecarArrasto(e, linha));
   const img = h('button', { type: 'button', class: 'vb-img', 'aria-label': p.imagem ? `Trocar a imagem de ${p.nome || 'produto'}` : `Escolher uma imagem para ${p.nome || 'o produto'}`, title: 'Imagem do produto',
@@ -160,26 +171,24 @@ function linhaProduto(p, opcoes, projetos) {
   img.append(imagemEl(p.imagem, 'vb-img-mini') || h('span', { class: 'vb-img-vazia', html: ICONE_IMAGEM }));
   const del = h('button', { type: 'button', class: 'vb-del', 'aria-label': `Remover ${p.nome || 'produto'}`, title: 'Remover produto', html: ICONE_X,
     onclick: () => { d.remover(p.id); desenharLista(); atualizar(); } });
-  const filhos = [alca, img, nome, preco, prio];
-  if (projetos.length) {
-    const onde = h('select', { class: 'vb-onde', 'aria-label': 'Projeto do produto' },
-      h('option', { value: 0 }, 'Avulso'),
-      projetos.map((j) => h('option', { value: j.id }, j.nome.trim() || 'Projeto sem nome')));
-    onde.value = String(p.projeto || 0);
-    onde.addEventListener('change', () => {
-      d.definir_projeto(p.id, Number(onde.value)); desenharLista(); atualizar();
-      const n = $(`vb-nome-${p.id}`); if (n) n.focus();
-    });
-    filhos.push(onde);
-  }
-  filhos.push(del, editorTags(p, linha));
-  linha.append(...filhos);
+  const sel = h('input', { type: 'checkbox', class: 'vb-sel', 'aria-label': `Selecionar ${p.nome || 'produto'}`, hidden: !selecao.ativa });
+  sel.checked = selecao.ids.has(p.id);
+  linha.classList.toggle('selecionada', sel.checked);
+  sel.addEventListener('change', () => {
+    if (sel.checked) selecao.ids.add(p.id); else selecao.ids.delete(p.id);
+    linha.classList.toggle('selecionada', sel.checked);
+    desenharSelecao();
+  });
+  const mais = h('button', { type: 'button', class: 'vb-aqui', 'aria-label': `Novo produto abaixo de ${p.nome || 'este produto'}`, title: 'Novo produto logo abaixo deste', html: ICONE_MAIS,
+    onclick: () => novoProdutoAqui(p) });
+  // "+" e "×" são contextuais: aparecem ao passar o mouse, ao tocar na linha ou com o foco nela (CSS)
+  linha.append(alca, sel, img, nome, preco, prio, del, editorTags(p, linha), mais);
   return linha;
 }
 
 /** Produtos de um contêiner, na ordem escolhida; com "agrupar", em subgrupos pela 1ª tag. */
 function corpoProdutos(ps, opcoes, projetos) {
-  if (!tela.agrupar) return ps.map((p) => linhaProduto(p, opcoes, projetos));
+  if (!tela.agrupar) return ps.map((p) => linhaProduto(p, opcoes));
   const grupos = new Map();
   for (const p of ps) {
     const k = p.tags.length ? chave(p.tags[0]) : '';
@@ -191,7 +200,7 @@ function corpoProdutos(ps, opcoes, projetos) {
     const g = grupos.get(k);
     return [
       h('p', { class: 'vb-subgrupo' }, g.tag ? chipTag(g.tag) : h('span', { class: 'vb-tag vb-tag-sem' }, 'Sem tag'), h('small', null, g.ps.length)),
-      ...g.ps.map((p) => linhaProduto(p, opcoes, projetos))];
+      ...g.ps.map((p) => linhaProduto(p, opcoes))];
   });
 }
 
@@ -200,8 +209,6 @@ function caixaProjeto(j, dentro, opcoes, projetos) {
   nome.value = j.nome;
   nome.addEventListener('input', () => {
     d.definir_nome_projeto(j.id, nome.value);
-    // o nome aparece nos seletores "Projeto" de cada produto
-    document.querySelectorAll(`.vb-onde option[value="${j.id}"]`).forEach((o) => { o.textContent = nome.value.trim() || 'Projeto sem nome'; });
     agendar();
   });
   const prio = h('select', { 'aria-label': 'Prioridade do projeto' }, opcoesPrioridade(opcoes));
@@ -215,12 +222,101 @@ function caixaProjeto(j, dentro, opcoes, projetos) {
       nome, prio, del),
     h('div', { class: 'vb-projeto-corpo vb-alvo', 'data-projeto': j.id },
       dentro.length ? corpoProdutos(dentro, opcoes, projetos)
-        : h('p', { class: 'vb-vazio' }, 'Projeto vazio. Adicione produtos aqui, arraste produtos para cá ou escolha este projeto no seletor de um produto.')),
+        : h('p', { class: 'vb-vazio' }, 'Projeto vazio. Arraste produtos para cá pela alça ⠿ ou use “+ Produto neste projeto”.')),
     h('div', { class: 'vb-projeto-pe' },
       h('button', { type: 'button', class: 'bt-leve', onclick: () => {
-        const id = d.adicionar(); d.definir_projeto(id, j.id); limparFiltro(); desenharLista(); atualizar(); const n = $(`vb-nome-${id}`); if (n) n.focus();
+        const id = d.adicionar_em(0, true, j.id); limparFiltro(); desenharLista(); atualizar(); const n = $(`vb-nome-${id}`); if (n) n.focus();
       } }, '+ Produto neste projeto'),
       h('span', { class: 'vb-projeto-total', id: `vb-ptotal-${j.id}` })));
+}
+
+/** "+" de uma linha: produto novo logo abaixo, no mesmo projeto. Para continuar à vista, ele
+ *  herda a tag do filtro (ou, com "agrupar por tag", a tag do grupo). */
+function novoProdutoAqui(p) {
+  const id = d.adicionar_em(p.id, true, 0);
+  const tag = filtro.tag ? lerTagOriginal(filtro.tag) : tela.agrupar && p.tags.length ? p.tags[0] : null;
+  if (tag) d.definir_tags(id, tag);
+  filtro.texto = ''; const b = $('vb-busca'); if (b) b.value = '';
+  desenharLista(); atualizar();
+  const n = $(`vb-nome-${id}`); if (n) { n.focus(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+}
+const lerTagOriginal = (k) => (JSON.parse(d.tags()).find((t) => chave(t.tag) === k) || {}).tag || null;
+
+/* ---------- Seleção: recortar ou duplicar vários produtos para um projeto ---------- */
+function alternarSelecao(ligar) {
+  selecao.ativa = ligar;
+  if (!ligar) selecao.ids.clear();
+  $('vb-selecionar').setAttribute('aria-pressed', String(ligar));
+  $('vb-selecionar').textContent = ligar ? 'Concluir seleção' : 'Selecionar';
+  desenharLista();
+  desenharSelecao();
+  if (ligar) avisoSelecao('Marque os produtos e escolha para onde levar.');
+}
+function avisoSelecao(texto) { const m = $('vb-sel-msg'); if (m) m.textContent = texto; }
+function desenharSelecao() {
+  const barra = $('vb-selecao');
+  if (!barra) return;
+  const existe = new Set(JSON.parse(d.produtos()).map((p) => p.id));
+  for (const id of [...selecao.ids]) if (!existe.has(id)) selecao.ids.delete(id);
+  barra.hidden = !selecao.ativa || tela.aba !== 'lista';
+  $('vb-movel').hidden = selecao.ativa || tela.aba !== 'lista';
+  const n = selecao.ids.size;
+  $('vb-sel-n').textContent = n === 0 ? 'Nenhum selecionado' : n === 1 ? '1 selecionado' : `${n} selecionados`;
+  const destino = $('vb-sel-destino');
+  const atual = destino.value;
+  const projetos = JSON.parse(d.projetos());
+  destino.replaceChildren(
+    h('option', { value: 'novo' }, '+ Novo projeto com eles'),
+    ...projetos.map((j) => h('option', { value: String(j.id) }, `Projeto: ${j.nome.trim() || 'sem nome'}`)),
+    h('option', { value: '0' }, 'Avulsos (fora de projetos)'));
+  if ([...destino.options].some((o) => o.value === atual)) destino.value = atual;
+  $('vb-sel-nome').hidden = destino.value !== 'novo';
+  barra.querySelectorAll('.vb-sel-acao').forEach((b) => { b.disabled = n === 0; });
+}
+function aplicarSelecao(copiar) {
+  const ids = JSON.stringify([...selecao.ids]);
+  const n = selecao.ids.size;
+  if (!n) return;
+  const destino = $('vb-sel-destino').value;
+  const verbo = copiar ? (n === 1 ? 'duplicado' : 'duplicados') : (n === 1 ? 'movido' : 'movidos');
+  const qts = n === 1 ? '1 produto' : `${n} produtos`;
+  let foco = null;
+  if (destino === 'novo') {
+    const nome = $('vb-sel-nome').value.trim() || 'Novo projeto';
+    const j = d.projeto_com(ids, nome, copiar);
+    foco = `vb-pnome-${j}`;
+    avisoSelecao(`${qts} ${verbo} para o novo projeto “${nome}”.`);
+    $('vb-sel-nome').value = '';
+  } else {
+    const j = Number(destino);
+    d.levar(ids, j, copiar);
+    const nome = j ? (JSON.parse(d.projetos()).find((x) => x.id === j) || {}).nome || 'sem nome' : '';
+    avisoSelecao(j ? `${qts} ${verbo} para “${nome}”.` : `${qts} ${verbo} para os avulsos.`);
+    foco = j ? `vb-projeto-${j}` : 'vb-avulsos';
+  }
+  selecao.ids.clear();
+  desenharLista(); atualizar(); desenharSelecao();
+  const el = foco && $(foco);
+  if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function barraSelecao() {
+  const destino = h('select', { id: 'vb-sel-destino', 'aria-label': 'Para onde levar os selecionados', onchange: desenharSelecao });
+  return h('div', { class: 'vb-selecao', id: 'vb-selecao', role: 'region', 'aria-label': 'Produtos selecionados', hidden: true },
+    h('div', { class: 'vb-sel-linha' },
+      h('strong', { id: 'vb-sel-n' }, ''),
+      h('button', { type: 'button', class: 'bt-leve vb-sel-mini', title: 'Marca todos os produtos que estão à vista (respeita o filtro)', onclick: () => {
+        document.querySelectorAll('#vb-lista .vb-linha:not([hidden])').forEach((l) => selecao.ids.add(Number(l.dataset.id)));
+        desenharLista(); desenharSelecao();
+      } }, 'Marcar todos'),
+      h('button', { type: 'button', class: 'bt-leve vb-sel-mini', onclick: () => { selecao.ids.clear(); desenharLista(); desenharSelecao(); } }, 'Desmarcar'),
+      h('button', { type: 'button', class: 'vb-del vb-sel-fechar', 'aria-label': 'Sair da seleção', title: 'Sair da seleção', html: ICONE_X, onclick: () => alternarSelecao(false) })),
+    h('div', { class: 'vb-sel-linha' },
+      h('label', { class: 'vb-rotulo vb-sel-rotulo', for: 'vb-sel-destino' }, 'Levar para'), destino,
+      h('input', { type: 'text', id: 'vb-sel-nome', class: 'vb-sel-nome', placeholder: 'Nome do novo projeto', 'aria-label': 'Nome do novo projeto', autocomplete: 'off' })),
+    h('div', { class: 'vb-sel-linha' },
+      h('button', { type: 'button', class: 'btn vb-sel-acao', title: 'Tira os produtos de onde estão e põe no destino', onclick: () => aplicarSelecao(false) }, 'Recortar para lá'),
+      h('button', { type: 'button', class: 'btn btn-contorno vb-sel-acao', title: 'Deixa os originais e põe cópias no destino (as cópias começam sem mínimo travado)', onclick: () => aplicarSelecao(true) }, 'Duplicar lá')),
+    h('p', { class: 'vb-sel-msg', id: 'vb-sel-msg', role: 'status' }));
 }
 
 function desenharLista() {
@@ -233,9 +329,16 @@ function desenharLista() {
   lerTags();
   desenharFiltroTags();
   desenharGerenciador();
-  $('vb-ordem-dica').hidden = arrastavel() || !d.total_produtos();
+  $('vb-ordem-dica').hidden = reordenavel() || selecao.ativa || !d.total_produtos();
+  lista.classList.toggle('vb-blocos', tela.exibir === 'blocos');
   if (!produtos.length && !projetos.length) {
-    lista.replaceChildren(h('p', { class: 'vb-vazio' }, 'Nenhum produto. Use “+ Produto” ou “+ Projeto” para começar, ou abra uma planilha CSV.'));
+    lista.replaceChildren(h('div', { class: 'vb-como' },
+      h('p', null, h('strong', null, 'Nenhum objetivo de compra ainda.'), ' Use “+ Produto” para cada coisa que você quer comprar, ou “+ Projeto” para juntar várias compras de um mesmo plano (como uma reforma). Também dá para trazer uma planilha com “Importar (.CSV)”, no alto.'),
+      h('ol', null,
+        h('li', null, h('b', null, 'Nome: '), 'o que você quer comprar (ex.: fone de ouvido, cadeira de escritório).'),
+        h('li', null, h('b', null, 'Preço: '), 'quanto custa hoje, arredondado para cima (R$ 289,90 → R$ 290).'),
+        h('li', null, h('b', null, 'Prioridade: '), 'de 1 a 5; quanto maior, antes a verba chega nele. Trave um valor mínimo se quiser reservar uma parte para ele.'),
+        h('li', null, h('b', null, 'Verba: '), 'no campo da verba, coloque quanto você já tem guardado para esses objetivos. A sobra do Caminho das finanças é somada aqui no fechamento do período.'))));
     aplicarFiltro();
     return;
   }
@@ -253,18 +356,25 @@ function desenharLista() {
 
 /* ---------- Mudar a ordem: arrastar pela alça ou setas do teclado ---------- */
 function moverPeloTeclado(e, id) {
-  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (!reordenavel()) return;
+  const acima = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
   e.preventDefault();
   const linha = $(`vb-linha-${id}`);
   const irmaos = [...linha.parentElement.querySelectorAll(':scope > .vb-linha')];
   const k = irmaos.indexOf(linha);
-  const alvo = irmaos[e.key === 'ArrowUp' ? k - 1 : k + 1];
+  const alvo = irmaos[acima ? k - 1 : k + 1];
   if (!alvo) return;
-  d.mover(id, Number(alvo.dataset.id), e.key === 'ArrowDown', Number(linha.dataset.projeto));
+  d.mover(id, Number(alvo.dataset.id), !acima, Number(linha.dataset.projeto));
   desenharLista(); atualizar();
   const a = document.querySelector(`#vb-linha-${id} .vb-alca`); if (a) a.focus();
 }
 
+/** Rola a página quando o dedo ou o mouse chega perto da borda durante o arrasto. */
+function rolarPerto(ev) {
+  if (ev.clientY < 70) window.scrollBy(0, -14);
+  else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+}
 function comecarArrasto(e, linha) {
   if (!arrastavel() || e.button > 0) return;
   e.preventDefault();
@@ -281,11 +391,12 @@ function comecarArrasto(e, linha) {
     // sobre a própria linha: soltar ali não muda nada
     if (!el || linha.contains(el)) return;
     const outra = el.closest('#vb-lista .vb-linha');
-    if (outra && outra !== linha) {
+    if (outra && outra !== linha && reordenavel()) {
       const r = outra.getBoundingClientRect();
-      const depois = ev.clientY > r.top + r.height / 2;
+      const depois = tela.exibir === 'blocos' ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2;
       outra.classList.add(depois ? 'solta-depois' : 'solta-antes');
       alvo = { id: Number(outra.dataset.id), depois, projeto: Number(outra.dataset.projeto) };
+      rolarPerto(ev);
       return;
     }
     const caixa = el.closest('#vb-lista .vb-alvo, #vb-lista .vb-projeto, #vb-avulsos');
@@ -295,9 +406,7 @@ function comecarArrasto(e, linha) {
       if (corpo) corpo.classList.add('solta-dentro');
       alvo = { id: 0, depois: false, projeto };
     }
-    // rola a página perto das bordas
-    if (ev.clientY < 60) window.scrollBy(0, -12);
-    else if (ev.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+    rolarPerto(ev);
   };
   const soltar = () => {
     alca.removeEventListener('pointermove', mover);
@@ -308,8 +417,12 @@ function comecarArrasto(e, linha) {
     document.body.classList.remove('vb-arrastando');
     if (!alvo) return;
     const id = Number(linha.dataset.id);
+    // fora da ordem manual só muda de contêiner: se já está nele, nada a fazer
+    if (!alvo.id && alvo.projeto === Number(linha.dataset.projeto) && !reordenavel()) return;
     d.mover(id, alvo.id, alvo.depois, alvo.projeto);
     desenharLista(); atualizar();
+    const nova = $(`vb-linha-${id}`);
+    if (nova) { nova.classList.add('acabou-de-entrar'); setTimeout(() => nova.classList.remove('acabou-de-entrar'), 900); }
   };
   alca.addEventListener('pointermove', mover);
   alca.addEventListener('pointerup', soltar);
@@ -336,7 +449,7 @@ function aplicarFiltro() {
   let visiveis = 0;
   document.querySelectorAll('#vb-lista .vb-linha').forEach((l) => {
     const nome = chave(l.querySelector('.vb-nome').value);
-    const ok = (!filtro.tag || l.dataset.tags.split('|').includes(filtro.tag)) && (!texto || nome.includes(texto));
+    const ok = (!filtro.tag || l.dataset.tags.split('|').includes(filtro.tag)) && (!texto || nome.includes(texto) || l.dataset.tags.split('|').some((t) => t && t.includes(texto)));
     l.hidden = !ok;
     if (ok) visiveis++;
   });
@@ -431,9 +544,18 @@ function botaoIcone(i, atual) {
     h('span', { class: 'vb-clipart', html: svgIcone(i.id) }), h('small', null, i.rotulo));
 }
 function desenharGradeIcones(texto, atual) {
+  const alvo = $('vb-seletor-icones');
+  if (!texto.trim()) {
+    // Sem busca: um bloco por categoria.
+    const porId = new Map(ICONES.map((i) => [i.id, i]));
+    alvo.replaceChildren(...GRUPOS.map((g) => h('section', { class: 'vb-icones-grupo' },
+      h('h3', { class: 'vb-icones-grupo-nome' }, g.nome),
+      h('div', { class: 'vb-icones-grade' }, g.ids.map((id) => porId.get(id)).filter(Boolean).map((i) => botaoIcone(i, atual))))));
+    return;
+  }
   const lista = buscarIcones(texto);
-  $('vb-seletor-icones').replaceChildren(...(lista.length ? lista.map((i) => botaoIcone(i, atual))
-    : [h('p', { class: 'vb-vazio' }, 'Nenhum ícone com esse nome.')]));
+  alvo.replaceChildren(lista.length ? h('div', { class: 'vb-icones-grade' }, lista.map((i) => botaoIcone(i, atual)))
+    : h('p', { class: 'vb-vazio' }, 'Nenhum ícone com esse nome.'));
 }
 function escolherImagem(valor) {
   if (seletorId == null) return;
@@ -509,7 +631,7 @@ function montarSeletor() {
       h('div', { class: 'vb-icones-grade', id: 'vb-seletor-sugestoes' })),
     h('p', { class: 'vb-rotulo' }, `Ícones (${ICONES.length})`),
     busca,
-    h('div', { class: 'vb-icones-grade', id: 'vb-seletor-icones' }),
+    h('div', { id: 'vb-seletor-icones' }),
     h('p', { class: 'vb-arquivo-dica' }, 'A imagem enviada é recortada no centro e reduzida para 160×160, e fica salva junto da lista (também no CSV).'));
   dlg.addEventListener('click', (e) => { if (e.target === dlg) fecharSeletor(); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); fecharSeletor(); });
@@ -593,6 +715,9 @@ function atualizar(focar) {
   $('vb-movel-sobra').classList.toggle('falta', r.sobra_rotulo === 'Falta');
   $('vb-movel-l').style.width = r.barra_travado.toFixed(2) + '%';
   $('vb-movel-a').style.width = r.barra_livre.toFixed(2) + '%';
+  const coberto = Math.min(100, Math.round(r.barra_travado + r.barra_livre));
+  $('vb-guia-pct').textContent = r.vazio ? '' : `${coberto}%`;
+  $('vb-guia-pct').title = r.barra_rotulo || '';
 
   document.querySelectorAll('.vb-aba').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.visao === tela.visao)));
   const out = $('vb-resultado');
@@ -615,21 +740,79 @@ function barraMovel() {
     h('div', { class: 'vb-movel-info', 'aria-live': 'off' },
       h('span', { class: 'vb-movel-linha' }, h('span', null, h('b', { id: 'vb-movel-dist' }, '—'), h('small', null, ' distribuídos')), h('span', { class: 'vb-movel-sobra', id: 'vb-movel-sobra' })),
       h('span', { class: 'vb-barra vb-movel-barra', 'aria-hidden': 'true' }, h('i', { class: 'l', id: 'vb-movel-l' }), h('i', { class: 'a', id: 'vb-movel-a' }))),
-    h('button', { type: 'button', class: 'btn vb-movel-ir', id: 'vb-movel-ir', onclick: () => {
-      const naDistribuicao = $('vb-movel').classList.contains('no-resultado');
-      const alvo = naDistribuicao ? document.getElementById('vb-etapa-2') : document.querySelector('.vb-painel-resultado');
-      alvo.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    } }, 'Ver distribuição'));
+    h('button', { type: 'button', class: 'btn vb-movel-ir', id: 'vb-movel-ir', onclick: () => mudarAba('distribuicao', true) }, 'Ver distribuição'));
+}
+
+/* ---------- Abas da ferramenta: a lista e a distribuição ---------- */
+const GUIAS = [['lista', [h('span', null, 'Objetivos', h('span', { class: 'vb-guia-longo' }, ' de compra'))]], ['distribuicao', ['Distribuição']]];
+function guias() {
+  const barra = h('div', { class: 'vb-guias-abas', role: 'tablist', 'aria-label': 'Hit Delights' },
+    GUIAS.map(([id, rotulo]) => h('button', {
+      type: 'button', role: 'tab', class: 'vb-guia', id: `vb-guia-${id}`, 'aria-controls': `vb-guia-painel-${id}`,
+      onclick: () => mudarAba(id, true),
+    }, ...rotulo, id === 'distribuicao' ? h('span', { class: 'vb-guia-n', id: 'vb-guia-pct' }) : null)));
+  const salvar = h('button', { type: 'button', class: 'vb-salvar vb-arq-bt', id: 'vb-salvar', title: 'Salvar a lista numa planilha .csv (Ctrl+S)', onclick: salvarCsv },
+    h('span', { html: ICONE_SALVAR }), h('span', { class: 'vb-arq-txt' }, 'Salvar (.CSV)'), h('span', { class: 'vb-salvar-ponto', 'aria-hidden': 'true' }));
+  const escolher = h('input', { type: 'file', accept: '.csv,.txt,text/csv', hidden: true, id: 'vb-escolher' });
+  escolher.addEventListener('change', () => { if (escolher.files[0]) importar(escolher.files[0], recarregarTudo); escolher.value = ''; });
+  const importarBt = h('button', { type: 'button', class: 'vb-arq-bt', id: 'vb-importar', onclick: () => escolher.click(),
+    title: 'Abrir uma planilha .csv (Excel, LibreOffice ou Google Planilhas) com as colunas Produto, Preço, Prioridade, Mínimo travado, Projeto, Tags e Imagem. Ela troca a lista atual.' },
+    h('span', { html: ICONE_IMPORTAR }), h('span', { class: 'vb-arq-txt' }, 'Importar (.CSV)'));
+  const busca = h('input', { type: 'search', id: 'vb-busca', class: 'vb-busca', placeholder: 'Pesquisar produtos', 'aria-label': 'Pesquisar produtos, projetos e tags', autocomplete: 'off', enterkeyhint: 'search' });
+  busca.addEventListener('input', () => {
+    if (tela.aba !== 'lista') mudarAba('lista', true);
+    filtro.texto = busca.value;
+    aplicarFiltro();
+    // mostra o começo da lista filtrada (logo abaixo desta barra)
+    const lista = $('vb-lista');
+    if (lista && busca.value) {
+      const topo = lista.getBoundingClientRect().top;
+      const barraFim = $('vb-guias').getBoundingClientRect().bottom;
+      if (topo < barraFim || topo > window.innerHeight * 0.7) window.scrollTo({ top: window.scrollY + topo - barraFim - 12, behavior: 'instant' });
+    }
+  });
+  busca.addEventListener('keydown', (e) => { if (e.key === 'Escape' && busca.value) { busca.value = ''; filtro.texto = ''; aplicarFiltro(); } });
+  const pesquisa = h('label', { class: 'vb-pesquisa' }, h('span', { class: 'vb-pesquisa-ic', html: ICONE_LUPA }), busca);
+  barra.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const outra = tela.aba === 'lista' ? 'distribuicao' : 'lista';
+    mudarAba(outra, true);
+    $(`vb-guia-${outra}`).focus();
+  });
+  return h('div', { class: 'vb-guias', id: 'vb-guias' }, barra, h('div', { class: 'vb-guias-extra' }, pesquisa, importarBt, salvar, escolher));
+}
+// Cada aba lembra onde a pessoa parou; na primeira visita ela abre no começo (logo abaixo das abas).
+const posicaoAba = {};
+function mudarAba(id, rolar) {
+  const antes = tela.aba;
+  if (rolar && $(`vb-guia-painel-${antes}`) && !$(`vb-guia-painel-${antes}`).hidden) posicaoAba[antes] = window.scrollY;
+  tela.aba = id === 'distribuicao' ? 'distribuicao' : 'lista';
+  guardarTela();
+  for (const [g] of GUIAS) {
+    const ativa = g === tela.aba;
+    const b = $(`vb-guia-${g}`);
+    b.setAttribute('aria-selected', String(ativa));
+    b.tabIndex = ativa ? 0 : -1;
+    $(`vb-guia-painel-${g}`).hidden = !ativa;
+  }
+  $('vb-movel').hidden = tela.aba !== 'lista';
+  desenharSelecao();
+  raiz.classList.toggle('vb-na-lista', tela.aba === 'lista');
+  if (rolar) {
+    // As abas ficam presas no topo (sticky), então a posição delas na tela não diz se a página
+    // rolou: mede pelo começo do painel. Rola sem animação, como quem troca de página.
+    const topo = $('vb-guias');
+    const painel = $(`vb-guia-painel-${tela.aba}`);
+    const margem = parseFloat(getComputedStyle(topo).marginBottom) || 0;
+    const inicio = Math.max(0, Math.round(painel.getBoundingClientRect().top + window.scrollY - topo.offsetHeight - margem));
+    const guardada = posicaoAba[tela.aba];
+    if (guardada != null && guardada >= inicio) window.scrollTo({ top: guardada, behavior: 'instant' });
+    else if (window.scrollY > inicio) window.scrollTo({ top: inicio, behavior: 'instant' });
+  }
 }
 function vigiarResultado() {
   const barra = $('vb-movel');
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([e]) => {
-      const dentro = e.isIntersecting || e.boundingClientRect.top < 0;
-      barra.classList.toggle('no-resultado', dentro);
-      $('vb-movel-ir').textContent = dentro ? 'Voltar à lista' : 'Ver distribuição';
-    }, { rootMargin: '0px 0px -40% 0px' }).observe(document.querySelector('.vb-painel-resultado'));
-  }
   // com o teclado aberto a barra só atrapalha
   raiz.addEventListener('focusin', (e) => { if (e.target.matches('input:not([type=checkbox]), select, textarea')) barra.classList.add('teclado'); });
   raiz.addEventListener('focusout', () => barra.classList.remove('teclado'));
@@ -643,12 +826,74 @@ function baixar(conteudo, nome, tipo) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-const hoje = () => new Date().toISOString().slice(0, 10);
+const hoje = () => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+/* Salvar CSV: no Chrome/Edge (File System Access) a pessoa escolhe o arquivo uma vez e os
+   próximos cliques salvam por cima dele; nos outros navegadores, baixa a planilha. */
+const CHAVE_SALVO = 'pp-verba-csv-salvo'; // marca (hash) do último CSV salvo, para o aviso de mudanças
+let arquivoCsv = null;
+function marca(texto) {
+  let x = 2166136261;
+  for (let i = 0; i < texto.length; i++) { x ^= texto.charCodeAt(i); x = Math.imul(x, 16777619); }
+  return `${texto.length}-${(x >>> 0).toString(36)}`;
+}
+function marcarPendente(texto) {
+  const b = $('vb-salvar');
+  if (!b) return;
+  let salvo = null;
+  try { salvo = localStorage.getItem(CHAVE_SALVO); } catch (e) { /* ok */ }
+  const pendente = marca(texto) !== salvo;
+  b.classList.toggle('pendente', pendente);
+  b.title = pendente
+    ? `${salvo ? 'Há mudanças desde a última planilha salva' : 'A lista ainda não foi salva numa planilha'}. Salvar .csv (Ctrl+S)`
+    : 'A planilha salva está em dia. Salvar .csv de novo (Ctrl+S)';
+  b.setAttribute('aria-label', pendente ? 'Salvar CSV (há mudanças não salvas)' : 'Salvar CSV (em dia)');
+}
+function marcarSalvo(texto, msg) {
+  try { localStorage.setItem(CHAVE_SALVO, marca(texto)); } catch (e) { /* ok */ }
+  marcarPendente(texto);
+  recado(msg);
+}
+async function salvarCsv() {
+  const texto = d.exportar();
+  const nome = `hit-delights-${hoje()}.csv`;
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      if (!arquivoCsv) {
+        arquivoCsv = await window.showSaveFilePicker({ suggestedName: nome, types: [{ description: 'Planilha CSV', accept: { 'text/csv': ['.csv'] } }] });
+      }
+      const w = await arquivoCsv.createWritable();
+      await w.write(new Blob([texto], { type: 'text/csv;charset=utf-8' }));
+      await w.close();
+      marcarSalvo(texto, `Salvo em “${arquivoCsv.name}”. Os próximos cliques salvam por cima do mesmo arquivo.`);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // a pessoa cancelou
+      arquivoCsv = null; // sem permissão (ex.: dentro de um iframe): baixa
+    }
+  }
+  baixar(texto, nome, 'text/csv;charset=utf-8');
+  marcarSalvo(texto, `Planilha baixada: ${nome}`);
+}
+let esperaRecado = 0;
+function recado(texto, erro) {
+  let n = $('vb-recado');
+  if (!n) { n = h('p', { class: 'vb-recado', id: 'vb-recado', role: 'status' }); document.body.append(n); }
+  n.textContent = texto;
+  n.classList.toggle('erro', !!erro);
+  n.hidden = false;
+  clearTimeout(esperaRecado);
+  esperaRecado = setTimeout(() => { n.hidden = true; }, erro ? 9000 : 5000);
+}
+let recarregarTudo = () => {};
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's' && d) {
+    e.preventDefault();
+    salvarCsv();
+  }
+});
 function avisoArquivo(texto, erro) {
-  const m = $('vb-arquivo-msg');
-  m.textContent = texto;
-  m.classList.toggle('erro', !!erro);
-  m.hidden = !texto;
+  if (texto) recado(texto, erro);
 }
 function importar(arquivo, aoTrocar) {
   if (arquivo.size > 20_000_000) { avisoArquivo('O arquivo é grande demais (mais de 20 MB).', true); return; }
@@ -679,9 +924,12 @@ async function iniciar() {
     const t = JSON.parse(localStorage.getItem(CHAVE_TELA) || '{}');
     if (t.visao === 'tag') tela.visao = 'tag';
     if (['manual', 'nome', 'preco', 'prioridade', 'valor'].includes(t.ordem)) tela.ordem = t.ordem;
-    tela.agrupar = t.agrupar === true;
+    // a partir da versão 2 o padrão é agrupar por tag; preferências antigas não tinham escolha real
+    tela.agrupar = t.v === 2 ? t.agrupar !== false : true;
+    if (t.aba === 'distribuicao') tela.aba = 'distribuicao';
+    if (t.exibir === 'blocos') tela.exibir = 'blocos';
   } catch (e) { /* sem armazenamento */ }
-  try { d = salvo ? Distribuidor.carregar(salvo) : Distribuidor.exemplo(); } catch (e) { d = Distribuidor.exemplo(); }
+  try { d = salvo ? Distribuidor.carregar(salvo) : new Distribuidor(); } catch (e) { d = new Distribuidor(); }
 
   const verba = h('input', { type: 'text', id: 'vb-verba', inputmode: 'decimal', autocomplete: 'off' });
   verba.value = d.verba_campo();
@@ -689,11 +937,7 @@ async function iniciar() {
   verba.addEventListener('blur', () => { verba.value = d.verba_campo(); });
 
   const recarregar = () => { verba.value = d.verba_campo(); limparFiltro(); desenharLista(); atualizar(); };
-  const escolher = h('input', { type: 'file', accept: '.csv,.txt,text/csv', hidden: true });
-  escolher.addEventListener('change', () => { if (escolher.files[0]) importar(escolher.files[0], recarregar); escolher.value = ''; });
-
-  const busca = h('input', { type: 'search', id: 'vb-busca', class: 'vb-busca', placeholder: 'Buscar produto ou projeto', 'aria-label': 'Buscar produto ou projeto', autocomplete: 'off' });
-  busca.addEventListener('input', () => { filtro.texto = busca.value; aplicarFiltro(); });
+  recarregarTudo = recarregar;
 
   const ordem = h('select', { id: 'vb-ordem', 'aria-label': 'Ordem dos produtos' },
     h('option', { value: 'manual' }, 'Ordem manual (arrastar)'),
@@ -703,6 +947,15 @@ async function iniciar() {
     h('option', { value: 'valor' }, 'Maior valor recebido'));
   ordem.value = tela.ordem;
   ordem.addEventListener('change', () => { tela.ordem = ordem.value; guardarTela(); desenharLista(); atualizar(); });
+  const exibir = h('div', { class: 'vb-exibir', role: 'group', 'aria-label': 'Mostrar os produtos em' },
+    [['lista', 'Lista'], ['blocos', 'Blocos']].map(([v, rotulo]) => h('button', { type: 'button', class: 'vb-exibir-bt', 'data-exibir': v, 'aria-pressed': String(tela.exibir === v),
+      onclick: () => {
+        tela.exibir = v; guardarTela();
+        exibir.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.exibir === v)));
+        desenharLista();
+      } }, h('span', { class: 'vb-exibir-ic', html: v === 'lista'
+        ? SVG('<path d="M4 6h16M4 12h16M4 18h16"/>')
+        : SVG('<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>') }), rotulo)));
   const agrupar = h('input', { type: 'checkbox', id: 'vb-agrupar' });
   agrupar.checked = tela.agrupar;
   agrupar.addEventListener('change', () => { tela.agrupar = agrupar.checked; guardarTela(); desenharLista(); });
@@ -713,11 +966,11 @@ async function iniciar() {
   const aba = (valor, rotulo) => h('button', { type: 'button', class: 'vb-aba', role: 'tab', 'data-visao': valor, 'aria-selected': String(tela.visao === valor),
     onclick: () => { tela.visao = valor; guardarTela(); atualizar(); } }, rotulo);
 
-  raiz.replaceChildren(h('div', { class: 'vb-colunas' },
-    h('div', { class: 'vb-painel' },
-      etapa(1, 'Verba disponível',
-        h('div', { class: 'vb-verba' }, h('label', { class: 'vb-rotulo', for: 'vb-verba' }, 'Quanto você tem (R$)'), verba)),
-      etapa(2, 'Produtos e projetos',
+  raiz.replaceChildren(guias(), h('div', { class: 'vb-colunas' },
+    h('div', { class: 'vb-painel', id: 'vb-guia-painel-lista', role: 'tabpanel', 'aria-labelledby': 'vb-guia-lista' },
+      etapa(1, 'Quanto você tem para comprar',
+        h('div', { class: 'vb-verba' }, h('label', { class: 'vb-rotulo', for: 'vb-verba' }, 'Valor guardado para as compras (R$)'), verba)),
+      etapa(2, 'Objetivos de compra',
         h('div', { class: 'vb-barra-ferramentas' },
           h('button', { type: 'button', class: 'btn', onclick: () => {
             const id = d.adicionar(); limparFiltro(); desenharLista(); atualizar(); const n = $(`vb-nome-${id}`); if (n) n.focus();
@@ -725,15 +978,17 @@ async function iniciar() {
           h('button', { type: 'button', class: 'btn', onclick: () => {
             const id = d.adicionar_projeto(); limparFiltro(); desenharLista(); atualizar(); const n = $(`vb-pnome-${id}`); if (n) n.focus();
           } }, '+ Projeto'),
+          h('button', { type: 'button', class: 'bt-leve vb-selecionar', id: 'vb-selecionar', 'aria-pressed': 'false',
+            title: 'Marque vários produtos para recortar ou duplicar num projeto', onclick: () => alternarSelecao(!selecao.ativa) }, 'Selecionar'),
           h('span', { class: 'vb-contagem', id: 'vb-contagem' })),
         h('div', { class: 'vb-filtro', id: 'vb-filtro' },
           h('div', { class: 'vb-organizar' },
-            busca,
             h('label', { class: 'vb-organizar-ordem' }, h('span', { class: 'vb-rotulo' }, 'Ordem'), ordem),
-            h('label', { class: 'vb-check', for: 'vb-agrupar' }, agrupar, ' Agrupar por tag')),
+            h('label', { class: 'vb-check', for: 'vb-agrupar' }, agrupar, ' Agrupar por tag'),
+            exibir),
           h('div', { class: 'vb-filtro-tags', id: 'vb-filtro-tags', role: 'group', 'aria-label': 'Filtrar por tag' }),
           h('p', { class: 'vb-filtro-info', id: 'vb-filtro-info', role: 'status', hidden: true }),
-          h('p', { class: 'vb-filtro-info', id: 'vb-ordem-dica', hidden: true }, 'Para arrastar os produtos e mudar a ordem, escolha “Ordem manual” e desmarque “Agrupar por tag”.'),
+          h('p', { class: 'vb-filtro-info', id: 'vb-ordem-dica', hidden: true }, 'Arraste pela alça ⠿ para levar um produto a um projeto. Para mudar a ordem arrastando, escolha “Ordem manual”.'),
           h('details', { class: 'vb-mais', id: 'vb-tags-gerenciar' },
             h('summary', null, 'Gerenciar tags', h('span', { id: 'vb-tags-gerenciar-n' })),
             h('p', { class: 'vb-filtro-info' }, 'Escolha a cor de cada tag, renomeie (se o novo nome já existir, as duas viram uma) ou apague de todos os produtos.'),
@@ -747,23 +1002,11 @@ async function iniciar() {
           h('summary', null, 'Mais ações da lista'),
           h('div', { class: 'vb-acoes' },
             h('button', { type: 'button', class: 'bt-leve', onclick: () => { d.destravar_todos(); desenharLista(); atualizar(); } }, 'Destravar todos'),
-            h('button', { type: 'button', class: 'bt-leve', onclick: () => {
-              if ((d.total_produtos() || d.total_projetos()) && !confirm('Trocar a lista atual pelo exemplo?')) return;
-              d.restaurar_exemplo(); recarregar();
-            } }, 'Restaurar exemplo'),
             h('button', { type: 'button', class: 'bt-leve bt-perigo', onclick: () => {
               if ((d.total_produtos() || d.total_projetos()) && !confirm('Apagar todos os produtos e projetos da lista?')) return;
               d.limpar(); limparFiltro(); desenharLista(); atualizar();
-            } }, 'Limpar lista')))),
-      etapa(3, 'Planilha CSV',
-        h('div', { class: 'vb-acoes' },
-          h('button', { type: 'button', class: 'bt-leve', onclick: () => { baixar(d.exportar(), `verba-polypus-${hoje()}.csv`, 'text/csv;charset=utf-8'); avisoArquivo(''); } }, 'Baixar planilha (.csv)'),
-          h('button', { type: 'button', class: 'bt-leve', onclick: () => escolher.click() }, 'Abrir planilha (.csv)…'),
-          escolher),
-        h('p', { class: 'vb-arquivo-msg', id: 'vb-arquivo-msg', role: 'status', hidden: true }),
-        h('p', { class: 'vb-arquivo-dica' }, 'A lista fica salva neste navegador, já em CSV. A planilha abre no Excel, no LibreOffice ou no Google Planilhas com as colunas Produto, Preço, Prioridade, Mínimo travado, Projeto, Tags (separadas por vírgula) e Imagem; as cores das tags vêm em linhas “Tag” antes dos produtos. Dá para editar lá e abrir de volta aqui.'))),
-    h('section', { class: 'vb-painel vb-painel-resultado', 'aria-label': 'Resultado' },
-      h('h2', null, 'Distribuição'),
+            } }, 'Limpar lista'))))),
+    h('section', { class: 'vb-painel vb-painel-resultado', id: 'vb-guia-painel-distribuicao', role: 'tabpanel', 'aria-labelledby': 'vb-guia-distribuicao' },
       h('div', { class: 'vb-resumo' },
         resumo('vb-necessario', 'Necessário'), resumo('vb-travado', 'Mínimos'),
         resumo('vb-distribuido', 'Distribuído'), resumo('vb-sobra', 'Sobra', 'vb-sobra-rotulo')),
@@ -781,8 +1024,15 @@ async function iniciar() {
         h('p', { class: 'vb-nota' }, 'Um projeto junta vários produtos num só item: ele entra na divisão com a prioridade dele e o preço igual à soma dos produtos, e recebe o mesmo valor que um produto avulso da mesma prioridade. O valor que o projeto recebe é então repartido entre os produtos de dentro, pela prioridade de cada um. Dá para travar o projeto inteiro ou um produto de dentro; o projeto nunca recebe menos que a soma dos mínimos dos seus produtos.'),
         h('p', { class: 'vb-nota' }, 'As tags são etiquetas livres e coloridas (casa, lazer, saúde…). Elas não mudam a divisão: servem para filtrar e agrupar a lista e para ver, na aba “Por tag”, quanto cada assunto recebe. A ordem escolhida vale para a lista e para o resultado.')))),
     montarSeletor(),
-    barraMovel());
+    barraMovel(),
+    barraSelecao());
   vigiarResultado();
+  mudarAba(tela.aba);
+  $('vb-lista').addEventListener('pointerdown', (e) => {
+    const l = e.target.closest('.vb-linha');
+    document.querySelectorAll('#vb-lista .vb-linha.ativa').forEach((x) => { if (x !== l) x.classList.remove('ativa'); });
+    if (l) l.classList.add('ativa');
+  });
 
   // Travar = guardar o valor de agora; destravar = voltar à divisão
   $('vb-resultado').addEventListener('click', (e) => {
@@ -796,6 +1046,7 @@ async function iniciar() {
 
   desenharLista();
   atualizar();
+  marcarPendente(d.exportar());
 }
 
 iniciar();

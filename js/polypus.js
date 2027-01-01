@@ -3,6 +3,7 @@
   'use strict';
   var raiz = document.documentElement;
   var dados = window.POLYPUS || { ferramentas: [], projetos: [] };
+  dados.servicos = dados.servicos || [];
 
   /* ---------- Tema ---------- */
   function escuroAgora() {
@@ -11,8 +12,16 @@
     if (t === 'light') return false;
     try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; }
   }
+  /* Cor da barra do navegador / do app instalado acompanha o tema escolhido */
+  function corDaBarra(escuro) {
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+      m.removeAttribute('media');
+      m.setAttribute('content', escuro ? '#140708' : '#F7F0EC');
+    });
+  }
   function rotularTema() {
     var escuro = escuroAgora();
+    corDaBarra(escuro);
     document.querySelectorAll('[data-tema]').forEach(function (b) {
       b.setAttribute('aria-label', escuro ? 'Mudar para o tema claro' : 'Mudar para o tema escuro');
     });
@@ -26,7 +35,41 @@
     });
   });
   try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rotularTema); } catch (e) {}
+  /* Tema trocado em outra aba ou na página que embute esta (Painel Polypus) */
+  window.addEventListener('storage', function (e) {
+    if (e.key !== 'pp-tema') return;
+    if (e.newValue === 'escuro' || e.newValue === 'claro') raiz.setAttribute('data-theme', e.newValue === 'escuro' ? 'dark' : 'light');
+    else raiz.removeAttribute('data-theme');
+    rotularTema();
+  });
   rotularTema();
+
+  /* ---------- App (PWA): funciona offline e pode ser instalado ---------- */
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !raiz.classList.contains('embutido')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+  if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) raiz.classList.add('app');
+
+  /* ---------- Introdução da página: no celular mostra 3 linhas e um "Ler mais" ---------- */
+  (function () {
+    var p = document.querySelector('main.interna .cabeca-pagina > p:last-child');
+    if (!p || !window.matchMedia || !window.matchMedia('(max-width: 760px)').matches) return;
+    p.classList.add('intro', 'intro-curta');
+    if (p.scrollHeight <= p.clientHeight + 2) { p.classList.remove('intro-curta'); return; }
+    if (!p.id) p.id = 'intro-pagina';
+    var bt = document.createElement('button');
+    bt.type = 'button'; bt.className = 'bt-ler-mais'; bt.textContent = 'Ler mais';
+    bt.setAttribute('aria-expanded', 'false'); bt.setAttribute('aria-controls', p.id);
+    bt.addEventListener('click', function () {
+      var abrir = p.classList.contains('intro-curta');
+      p.classList.toggle('intro-curta', !abrir);
+      bt.textContent = abrir ? 'Ler menos' : 'Ler mais';
+      bt.setAttribute('aria-expanded', String(abrir));
+    });
+    p.after(bt);
+  })();
 
   /* ---------- Menu do celular ---------- */
   var botaoMenu = document.querySelector('[data-menu]');
@@ -71,6 +114,33 @@
       var b = el('a', 'btn', 'Abrir ferramenta');
       b.href = f.link;
       if (externo(f.link)) { b.target = '_blank'; b.rel = 'noopener noreferrer'; }
+      pe.appendChild(b);
+    } else {
+      pe.appendChild(el('span', 'em-breve', 'Em breve'));
+    }
+    a.appendChild(pe);
+    return a;
+  }
+
+  function cartaoServico(s) {
+    var a = el('article', 'cartao cartao-servico');
+    var meta = el('div', 'cartao-meta');
+    meta.appendChild(el('span', 'selo selo-cheio', 'Serviço'));
+    if (s.braco) meta.appendChild(el('span', 'braco', s.braco));
+    a.appendChild(meta);
+    a.appendChild(el('h3', null, s.nome));
+    a.appendChild(el('p', null, s.descricao));
+    if (s.inclui && s.inclui.length) {
+      var ul = el('ul', 'servico-inclui');
+      ul.setAttribute('aria-label', 'Reúne');
+      s.inclui.forEach(function (n) { ul.appendChild(el('li', null, n)); });
+      a.appendChild(ul);
+    }
+    var pe = el('div', 'rodape-cartao');
+    if (s.link) {
+      var b = el('a', 'btn', 'Abrir serviço');
+      b.href = s.link;
+      if (externo(s.link)) { b.target = '_blank'; b.rel = 'noopener noreferrer'; }
       pe.appendChild(b);
     } else {
       pe.appendChild(el('span', 'em-breve', 'Em breve'));
@@ -218,6 +288,17 @@
     var dest = nossas.filter(function (f) { return f.destaque; }).slice(0, 3);
     encher(homeF, dest.length ? dest : nossas.slice(0, 3), cartaoFerramenta);
   }
+  var homeS = document.getElementById('home-servicos');
+  if (homeS) {
+    var destS = dados.servicos.filter(function (s) { return s.destaque; }).slice(0, 2);
+    encher(homeS, destS.length ? destS : dados.servicos.slice(0, 2), cartaoServico);
+  }
+  var listaServ = document.getElementById('lista-servicos');
+  if (listaServ) {
+    encher(listaServ, dados.servicos, cartaoServico);
+    var contaS = document.getElementById('conta-servicos');
+    if (contaS) contaS.textContent = dados.servicos.length + (dados.servicos.length === 1 ? ' serviço' : ' serviços');
+  }
   var homeP = document.getElementById('home-projetos');
   if (homeP) {
     var destP = dados.projetos.filter(function (p) { return p.destaque; }).slice(0, 4);
@@ -225,7 +306,7 @@
   }
   document.querySelectorAll('[data-conta]').forEach(function (n) {
     var k = n.getAttribute('data-conta');
-    var v = k === 'nossas' ? nossas.length
+    var v = k === 'servicos' ? dados.servicos.length : k === 'nossas' ? nossas.length
       : k === 'ativos' ? dados.projetos.filter(function (p) { return p.situacao !== 'Concluído'; }).length
       : k === 'projetos' ? dados.projetos.length : '';
     n.textContent = String(v);
